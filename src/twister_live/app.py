@@ -1,5 +1,19 @@
 """twister-live: Hauptprogramm (Steuerlogik + Fenster).
 
+Version 0.9 (19.12.2026):
+- Knopf "Oben halten": Fenster bleibt ueber Live (wird gemerkt, ebenso Groesse/Position)
+- kompakter: Kopfzeile zweizeilig, kurze Zuordnungs-Zeile (Details als Tooltip), Startgroesse
+  640x700, Felder kleiner moeglich (Knopf skaliert mit)
+
+Version 0.8 (19.12.2026):
+- Felder gezeichnet wie der Twister: Knopf, 11 LED-Punkte fuer den Wert, Farbsegment unten,
+  Name und Wert darunter (ohne Farbschein, Wunsch Entwickler); dunkles Gehaeuse
+
+Version 0.7 (19.12.2026):
+- Bank-Schalter 1 2 3 4 statt < Seite >: aktive Bank hervorgehoben, leere Baenke abgeblendet
+  (aber anklickbar, um dort zuzuordnen); Klick schaltet Fenster und Twister
+- Knopf "Vorlage erzeugen" entfernt (das Zuordnen im Fenster legt die Datei selbst an)
+
 Version 0.6 (19.12.2026):
 - Relative Regler: steht ein Regler im Twister-Preset auf "Enc 3FH/41H" (sendet 65 = +1,
   63 = -1), rechnet twister-live selbst: fein bei langsamem Drehen, Beschleunigung bei
@@ -34,11 +48,13 @@ Ablauf:
 - Wert aus Live -> Fenster und LED-Ring aktualisieren
 """
 
+import math
 import sys
 import time
 
-from PySide6.QtCore import Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QPointF, QRectF, QSettings, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import (QBrush, QColor, QDesktopServices, QFont, QPainter, QPen,
+                           QRadialGradient)
 from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFrame,
                                QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMainWindow,
@@ -59,59 +75,128 @@ ECHO_WINDOW_S = 0.3  # so lange nach einer Drehung keine Rueckmeldung an denselb
 INFO_KEYS = ("name", "min", "max", "is_quantized", "device_name", "class_name")
 
 
-class Slot(QFrame):
-    """Ein Feld im 4x4-Raster = ein Twister-Regler. Anklicken = Parameter zuordnen."""
+class Slot(QWidget):
+    """Ein Feld im 4x4-Raster = ein Twister-Regler, gezeichnet wie am Geraet (0.8):
+    Knopf, 11 weisse LED-Punkte fuer den Wert, Farbsegment unten (6 Uhr), darunter Name + Wert.
+    Anklicken = Parameter zuordnen."""
 
     clicked = Signal(int)
+    RING_DOTS = 11                      # wie am Twister
+    ARC_START, ARC_SPAN = 225.0, 270.0  # Grad: links unten im Uhrzeigersinn bis rechts unten
 
     def __init__(self, number):
         super().__init__()
         self.slot_nr = number
+        self.name_text, self.value_text, self.missing = "–", "", False
+        self.color = None       # '#rrggbb' oder None (Regler am Twister dunkel)
+        self.ring = None        # Wert 0..1 fuer die LED-Punkte, None = kein Parameter
+        self.hover = False
         self.setCursor(Qt.PointingHandCursor)
         self.setToolTip("Klicken, um einen Parameter zuzuordnen")
-        self.setFrameShape(QFrame.StyledPanel)
-        self.setMinimumSize(150, 70)
-        self.setStyleSheet("Slot { background: #2b2b2b; border: 1px solid #444; border-radius: 6px; }"
-                           "Slot:hover { border: 1px solid #888; }"
-                           "QLabel { color: #ddd; background: transparent; }")
-        layout = QVBoxLayout(self)
-        self.number = QLabel(str(number + 1))
-        self.number.setStyleSheet("color: #777; font-size: 9pt;")
-        self.name = QLabel("–")
-        self.name.setStyleSheet("font-weight: bold; font-size: 11pt;")
-        self.name.setWordWrap(True)
-        self.value = QLabel("")
-        self.value.setStyleSheet("font-size: 10pt; color: #9fd;")
-        for w in (self.number, self.name, self.value):
-            layout.addWidget(w)
-        layout.addStretch()
-        # Farbbalken wie das Farbsegment unten am Twister-Regler
-        self.bar = QFrame()
-        self.bar.setFixedHeight(7)
-        layout.addWidget(self.bar)
-        self.set_color(None)
+        self.setMinimumSize(120, 140)
+        self.setAttribute(Qt.WA_Hover)
 
+    # --- Daten setzen ---
     def set_color(self, color):
-        """color = '#rrggbb' oder None (Regler am Twister dunkel)."""
-        # Nummer bleibt grau: reines Blau (z. B. #0009ff) ist auf dunklem Grund schlecht lesbar
-        if color:
-            self.bar.setStyleSheet(f"background: {color}; border: none; border-radius: 3px;")
-        else:
-            self.bar.setStyleSheet("background: #333; border: none; border-radius: 3px;")
+        self.color = color
+        self.update()
 
+    def set_ring(self, frac):
+        self.ring = None if frac is None else max(0.0, min(1.0, float(frac)))
+        self.update()
+
+    def set_value_text(self, text):
+        self.value_text = text
+        self.update()
+
+    def show_param(self, name, value_text="", missing=False, ring=None):
+        self.name_text, self.value_text, self.missing = name, value_text, missing
+        self.ring = ring
+        self.update()
+
+    def clear(self):
+        self.show_param("–", "", False, None)
+
+    # --- Maus ---
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
             self.clicked.emit(self.slot_nr)
         super().mousePressEvent(event)
 
-    def show_param(self, name, value_text="", missing=False):
-        self.name.setText(name)
-        self.name.setStyleSheet("font-weight: bold; font-size: 11pt;"
-                                + (" color: #e77;" if missing else ""))
-        self.value.setText(value_text)
+    def enterEvent(self, event):
+        self.hover = True
+        self.update()
 
-    def clear(self):
-        self.show_param("–", "")
+    def leaveEvent(self, event):
+        self.hover = False
+        self.update()
+
+    # --- Zeichnen ---
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        w, h = self.width(), self.height()
+        text_h = 46
+        r_ring = max(20.0, min(w * 0.30, (h - text_h - 16) * 0.40))
+        cx, cy = w / 2, 8 + r_ring + 12
+        # Scheibe (bei Maus darueber etwas heller)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("#2c2c2c" if self.hover else "#232323"))
+        p.drawEllipse(QPointF(cx, cy), r_ring + 12, r_ring + 12)
+        # Farbsegment unten (6 Uhr)
+        inner = r_ring * 0.66
+        rect = QRectF(cx - inner, cy - inner, 2 * inner, 2 * inner)
+        p.setPen(QPen(QColor(self.color) if self.color else QColor("#333"), max(4.0, r_ring * 0.13),
+                      Qt.SolidLine, Qt.RoundCap))
+        p.setBrush(Qt.NoBrush)
+        p.drawArc(rect, int((270 - 28) * 16), int(56 * 16))
+        # LED-Punkte: Wert mit weichem Uebergang am letzten Punkt ("Blended Bar")
+        lit = None if self.ring is None else self.ring * (self.RING_DOTS - 1)
+        dot = max(2.5, r_ring * 0.08)
+        p.setPen(Qt.NoPen)
+        for i in range(self.RING_DOTS):
+            ang = math.radians(self.ARC_START - i * self.ARC_SPAN / (self.RING_DOTS - 1))
+            x, y = cx + r_ring * math.cos(ang), cy - r_ring * math.sin(ang)
+            if lit is None:
+                col = QColor("#363636")
+            else:
+                f = max(0.0, min(1.0, lit - i + 1))
+                v = int(58 + f * (240 - 58))
+                col = QColor(v, v, v)
+            p.setBrush(col)
+            p.drawEllipse(QPointF(x, y), dot, dot)
+        # Knopf
+        knob = r_ring * 0.56
+        grad = QRadialGradient(QPointF(cx - knob * 0.3, cy - knob * 0.35), knob * 1.3)
+        grad.setColorAt(0, QColor("#4a4a4a"))
+        grad.setColorAt(1, QColor("#151515"))
+        p.setBrush(QBrush(grad))
+        p.setPen(QPen(QColor("#0c0c0c"), 1.5))
+        p.drawEllipse(QPointF(cx, cy), knob, knob)
+        # Nummer klein oben links
+        f = QFont()
+        f.setPointSizeF(8.5)
+        p.setFont(f)
+        p.setPen(QColor("#666"))
+        p.drawText(QRectF(6, 2, 30, 16), Qt.AlignLeft | Qt.AlignTop, str(self.slot_nr + 1))
+        # Name + Wert
+        ty = cy + r_ring + 16
+        f.setPointSizeF(10.5)
+        f.setBold(True)
+        p.setFont(f)
+        if self.missing:
+            p.setPen(QColor("#e77"))
+        elif self.name_text == "–":
+            p.setPen(QColor("#555"))
+        else:
+            p.setPen(QColor("#e6e6e6"))
+        name = p.fontMetrics().elidedText(self.name_text, Qt.ElideRight, int(w - 8))
+        p.drawText(QRectF(0, ty, w, 20), Qt.AlignHCenter | Qt.AlignTop, name)
+        f.setBold(False)
+        f.setPointSizeF(9.5)
+        p.setFont(f)
+        p.setPen(QColor("#9fd"))
+        p.drawText(QRectF(0, ty + 20, w, 18), Qt.AlignHCenter | Qt.AlignTop, self.value_text)
 
 
 class ParamPicker(QDialog):
@@ -174,12 +259,16 @@ class ParamPicker(QDialog):
 
 
 class MainWindow(QMainWindow):
+    """Hauptfenster. Merkt sich Groesse, Position und "Oben halten" (QSettings,
+    ~/.config/twister-live/twister-live.conf)."""
+
     def __init__(self):
         super().__init__()
+        self.settings = QSettings("twister-live", "twister-live")
         self.setWindowTitle(f"twister-live {__version__}")
         central = QWidget()
         central.setObjectName("central")
-        central.setStyleSheet("#central { background: #1e1e1e; }"
+        central.setStyleSheet("#central { background: #141414; }"
                               "QPushButton { background: #333; color: #ddd; border: 1px solid #555;"
                               " border-radius: 4px; padding: 3px 8px; }"
                               "QPushButton:hover { background: #3d3d3d; }")
@@ -188,37 +277,78 @@ class MainWindow(QMainWindow):
         top = QHBoxLayout()
         self.header = QLabel("Warte auf Live …")
         self.header.setStyleSheet("color: #eee; font-size: 12pt; font-weight: bold;")
-        self.page_label = QLabel("")
-        self.page_label.setStyleSheet("color: #fc6; font-size: 11pt; font-weight: bold;")
-        self.btn_prev = QPushButton("<")
-        self.btn_next = QPushButton(">")
-        for b in (self.btn_prev, self.btn_next):
-            b.setFixedWidth(28)
-        self.btn_template = QPushButton("Vorlage erzeugen")
+        self.bank_label = QLabel("Bank")
+        self.bank_label.setStyleSheet("color: #888; font-size: 10pt;")
+        self.bank_buttons = []
+        for b in range(PAGES):
+            btn = QPushButton(str(b + 1))
+            btn.setFixedWidth(30)
+            btn.setToolTip(f"Bank {b + 1} am Twister und im Fenster")
+            self.bank_buttons.append(btn)
         self.btn_reload = QPushButton("Neu laden")
-        self.btn_folder = QPushButton("Ordner öffnen")
+        self.btn_folder = QPushButton("Ordner")
+        self.btn_folder.setToolTip("Ordner mit den Zuordnungsdateien öffnen")
         self.btn_prio = QPushButton("Priorität")
-        top.addWidget(self.header)
+        self.btn_pin = QPushButton("📌 Oben halten")
+        self.btn_pin.setCheckable(True)
+        self.btn_pin.setToolTip("Fenster immer über anderen Fenstern (z. B. Live) halten")
+        title_row = QHBoxLayout()
+        title_row.addWidget(self.header)
+        title_row.addStretch()
+        title_row.addWidget(self.btn_pin)
+        outer.addLayout(title_row)
+        top.addWidget(self.bank_label)
+        for btn in self.bank_buttons:
+            top.addWidget(btn)
+        top.addSpacing(12)
         top.addStretch()
-        top.addWidget(self.btn_prev)
-        top.addWidget(self.page_label)
-        top.addWidget(self.btn_next)
-        for b in (self.btn_template, self.btn_reload, self.btn_folder, self.btn_prio):
+        for b in (self.btn_reload, self.btn_folder, self.btn_prio):
             top.addWidget(b)
         outer.addLayout(top)
 
         self.source_label = QLabel("")
         self.source_label.setStyleSheet("color: #888; font-size: 9pt;")
+        self.source_label.setToolTip("")
         outer.addWidget(self.source_label)
 
-        grid = QGridLayout()
+        # Gehaeuse wie am Twister: dunkle Platte mit runden Ecken
+        panel = QWidget()
+        panel.setObjectName("panel")
+        panel.setStyleSheet("#panel { background: #1c1c1c; border-radius: 18px; }")
+        grid = QGridLayout(panel)
+        grid.setSpacing(4)
+        grid.setContentsMargins(10, 10, 10, 10)
         self.slots = []
         for i in range(SLOTS):
             slot = Slot(i)
             grid.addWidget(slot, i // 4, i % 4)
             self.slots.append(slot)
-        outer.addLayout(grid)
+        outer.addWidget(panel, 1)   # Platte bekommt den freien Platz, nicht die Kopfzeile
         self.setCentralWidget(central)
+
+        self.btn_pin.toggled.connect(self.set_pinned)
+        geo = self.settings.value("geometry")
+        if geo is not None:
+            self.restoreGeometry(geo)
+        else:
+            self.resize(640, 700)
+        pinned = str(self.settings.value("oben_halten", "false")).lower() == "true"
+        self.btn_pin.setChecked(pinned)   # setzt bei True auch das Fenster-Flag
+
+    def set_pinned(self, on):
+        """Fenster ueber allen anderen halten (Fenster-Flag; unter XFCE/X11 erwartet zu gehen)."""
+        # Korrektur 19.12.: Qt versteckt das Fenster beim Aendern der Flags. Darum VORHER merken,
+        # ob es sichtbar war (nachher ist isVisible() immer False -> Fenster blieb unsichtbar).
+        war_sichtbar = self.isVisible()
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, on)
+        self.settings.setValue("oben_halten", on)
+        self.btn_pin.setStyleSheet("QPushButton { background: #fc6; color: #111; }" if on else "")
+        if war_sichtbar:
+            self.show()
+
+    def closeEvent(self, event):
+        self.settings.setValue("geometry", self.saveGeometry())
+        super().closeEvent(event)
 
 
 class Controller:
@@ -252,12 +382,11 @@ class Controller:
         live.message.connect(self.on_live)
         twister.encoder_turned.connect(self.on_encoder)
         twister.bank_changed.connect(self.set_page)
-        window.btn_template.clicked.connect(self.make_template)
         window.btn_reload.clicked.connect(self.reload)
         window.btn_folder.clicked.connect(self.open_folder)
         window.btn_prio.clicked.connect(self.open_priority)
-        window.btn_prev.clicked.connect(lambda: self.goto_page(self.page - 1))
-        window.btn_next.clicked.connect(lambda: self.goto_page(self.page + 1))
+        for b, btn in enumerate(window.bank_buttons):
+            btn.clicked.connect(lambda _=False, b=b: self.goto_page(b))
         for slot in window.slots:
             slot.clicked.connect(self.assign_slot)
 
@@ -339,16 +468,20 @@ class Controller:
 
         page_names = None
         source = f"Zuordnung: automatisch nach {mapping.PRIO_PATH.name} – keine Datei {self.map_path}"
+        kurz = "Zuordnung: automatisch"
         if self.map_path.exists():
             try:
                 page_names = mapping.load_pages(self.map_path)
                 source = f"Zuordnung: {self.map_path}"
+                kurz = f"Zuordnung: {self.map_path.name}"
             except (ValueError, OSError) as e:
                 source = f"Fehler in {self.map_path}: {e} – Standard verwendet"
+                kurz = f"Fehler in {self.map_path.name} – siehe Tooltip"
         if page_names is None:
             page_names = self.auto_pages(names)
             if self.prio_error:
                 source += f" | {self.prio_error}"
+                kurz += " (Fehler in prioritaet.toml – siehe Tooltip)"
         self.page_names = [list(p) for p in page_names]
 
         # Namen -> Index (erstes Vorkommen; 'Device On' ist normal Index 0)
@@ -378,8 +511,12 @@ class Controller:
         self.minmax = {i: (float(self.info["min"][i]), float(self.info["max"][i]),
                            bool(self.info["is_quantized"][i])) for i in self.positions}
         self.value_text = {}
+        self.values = {}      # Werte gehoeren zum vorigen Device (gleiche Indizes!) -> leeren
+        self.rel_acc = {}
         self.track_name = ""
-        self.window.source_label.setText(f"{source} | {self.colors_info}")
+        # kurz anzeigen, alles im Tooltip (Maus darueber)
+        self.window.source_label.setText(kurz)
+        self.window.source_label.setToolTip(f"{source}\n{self.colors_info}")
         self.live.send("/live/track/get/name", spur)
         if self.page >= len(self.pages):
             self.page = 0
@@ -396,12 +533,7 @@ class Controller:
             self.listening.append((spur, device, idx))
 
     def show_page(self):
-        n_pages = max(1, len(self.pages))
-        if self.current:
-            extra = "" if self.page < len(self.pages) else " (leer)"
-            self.window.page_label.setText(f"Seite {self.page + 1}/{n_pages}{extra}")
-        else:
-            self.window.page_label.setText("")
+        self.update_bank_buttons()
         labels = self.labels[self.page] if self.page < len(self.labels) else []
         idx_row = self.pages[self.page] if self.page < len(self.pages) else []
         for s, slot in enumerate(self.window.slots):
@@ -409,9 +541,36 @@ class Controller:
             if s < len(labels):
                 name, missing = labels[s]
                 idx = idx_row[s]
-                slot.show_param(name, self.value_text.get(idx, "") if idx is not None else "", missing)
+                if idx is None:
+                    slot.show_param(name, "", missing, None)
+                else:
+                    slot.show_param(name, self.value_text.get(idx, ""), missing, self.frac(idx))
             else:
                 slot.clear()
+
+    def frac(self, idx):
+        """Wert eines Parameters als 0..1 (fuer die LED-Punkte im Fenster), None wenn unbekannt."""
+        if idx not in self.values or idx not in self.minmax:
+            return None
+        lo, hi, _ = self.minmax[idx]
+        return 0.0 if hi <= lo else (self.values[idx] - lo) / (hi - lo)
+
+    def update_slot_ring(self, idx):
+        for p, s in self.positions.get(idx, []):
+            if p == self.page:
+                self.window.slots[s].set_ring(self.frac(idx))
+
+    def update_bank_buttons(self):
+        """Aktive Bank hervorheben; Baenke ohne zugeordnete Parameter abblenden."""
+        for b, btn in enumerate(self.window.bank_buttons):
+            belegt = b < len(self.pages) and any(i is not None for i in self.pages[b])
+            if b == self.page:
+                style = "background: #fc6; color: #111; font-weight: bold; border: 1px solid #fc6;"
+            elif belegt:
+                style = "background: #333; color: #ddd;"
+            else:
+                style = "background: #262626; color: #555;"
+            btn.setStyleSheet(f"QPushButton {{ {style} border-radius: 4px; padding: 3px 0; }}")
 
     def set_page(self, page):
         if page != self.page and 0 <= page < PAGES:
@@ -435,7 +594,6 @@ class Controller:
         self.pending = None
         self.pages, self.labels, self.positions, self.page_names = [], [], {}, []
         self.window.header.setText(text)
-        self.window.page_label.setText("")
         self.window.source_label.setText("")
         for slot in self.window.slots:
             slot.clear()
@@ -471,6 +629,7 @@ class Controller:
                      for p, s in self.positions[idx])
         if not recent or idx not in self.values:
             self.values[idx] = float(values[3])
+            self.update_slot_ring(idx)
         for p, s in self.positions[idx]:
             cc = p * SLOTS + s
             # Rueckmeldung auf eine eigene Drehung nicht an den Ring zurueckschicken (sonst Ruckeln)
@@ -484,7 +643,7 @@ class Controller:
         self.value_text[idx] = str(values[3])
         for p, s in self.positions[idx]:
             if p == self.page:
-                self.window.slots[s].value.setText(self.value_text[idx])
+                self.window.slots[s].set_value_text(self.value_text[idx])
 
     # ------------------------------------------------------------- Twister -> Live
     def on_encoder(self, cc, value):
@@ -540,6 +699,7 @@ class Controller:
             new = cur + richtung * step * factor
         new = min(hi, max(lo, new))
         self.values[idx] = new
+        self.update_slot_ring(idx)
         # Ring sofort aus dem eigenen Wert setzen (Rueckmeldung von Live wird kurz ignoriert)
         ring = 0 if hi <= lo else round((new - lo) / (hi - lo) * 127)
         self.twister.set_ring(cc, ring)
@@ -584,21 +744,6 @@ class Controller:
         return mapping.priority_pages(names, fest, woerter, hinten)
 
     # ------------------------------------------------------------- Knoepfe
-    def make_template(self):
-        if self.current is None:
-            QMessageBox.information(self.window, "twister-live", "Kein Device gewählt.")
-            return
-        names = self.info["name"]
-        text = mapping.pages_text(self.info["class_name"], self.info["device_name"],
-                                  self.auto_pages(names), names)
-        if mapping.write_template(self.map_path, text):
-            QMessageBox.information(self.window, "twister-live",
-                                    f"Vorlage geschrieben:\n{self.map_path}\n\n"
-                                    "Im Texteditor umsortieren, speichern, dann 'Neu laden'.")
-        else:
-            QMessageBox.warning(self.window, "twister-live",
-                                f"Datei existiert schon, nicht überschrieben:\n{self.map_path}")
-
     def reload(self):
         self.colors, self.colors_info = twister_colors.load_colors()
         self.relativ, self.rel = twister_colors.load_relative()
@@ -636,7 +781,6 @@ def run():
         return
     window = MainWindow()
     controller = Controller(window, live, twister)
-    window.resize(960, 470)
     window.show()
     code = app.exec()
     controller.close()

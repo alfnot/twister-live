@@ -1,4 +1,4 @@
-# twister-live – AUFTRAG (Version 11, 19.12.2026)
+# twister-live – AUFTRAG (Version 15, 19.12.2026)
 
 Rechner: Musik-Rechner (cachyos-musik), Live 12.4.7 nativ (linux-native-ableton), Shell fish
 Ordner: ~/src/twister-live (uv-Projekt, Python 3.14)
@@ -118,6 +118,20 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
   - eigener Wert pro Parameter, Live-Rückmeldungen 0,3 s nach eigener Drehung ignoriert
     (sonst springen ältere Echos zurück); Ring sofort aus eigenem Wert
   - Preset `presets/twister-live-relativ.json`: wie twister-live.json, alle 64 Regler relativ
+- 0.6 läuft (19.12., Test: „besser, feiner regelbar“)
+- 0.7: Bank-Schalter 1–4 statt < Seite > (aktive Bank hervorgehoben, leere abgeblendet, aber
+  anklickbar; Klick schaltet Fenster und Twister); „Vorlage erzeugen“ entfernt – Zuordnen im
+  Fenster legt die Datei selbst an (Ausgangspunkt = automatische Belegung)
+- 0.7 läuft (Test „ist gut so“); nicht separat committet, zusammen mit 0.8
+- 0.8: Felder gezeichnet wie der Twister (QPainter): Knopf, 11 LED-Punkte für den Wert (weicher
+  Übergang wie „Blended Bar“), Farbsegment unten (6 Uhr), Name (bei Überlänge gekürzt) + Wert
+  darunter, dunkle Platte mit runden Ecken; Farbschein auf Wunsch weggelassen. Fenster 900×900.
+  Nebenbei korrigiert: Werte-Speicher wird beim Device-Wechsel geleert (vorher konnten Werte des
+  vorigen Devices mit gleichem Parameter-Index kurz für relative Regler verwendet werden)
+- 0.9: Knopf „📌 Oben halten“ (Qt WindowStaysOnTopHint; Wunsch: Fenster verschwand hinter Live);
+  Zustand, Grösse und Position gemerkt in `~/.config/twister-live/twister-live.conf` (QSettings).
+  Kompakter: Titel + Oben-halten in Zeile 1, Bank/Knöpfe in Zeile 2, Zuordnungs-Zeile kurz
+  (Details im Tooltip), Start 640×700, Felder ab 120×140
 - Twister-Einstellungen (MFT Editor, Pull 19.12., Preset djtt-ableton): System-Kanal 4;
   Regler 1 Bank 1: CC 0 Kanal 1, Detent an, „Responsive“, Drücker „Note Hold“ Note 0 Kanal 2;
   Seitentasten: „Bank Side Buttons“ an, Taste 2 = Bank Down, Taste 5 = Bank Up, übrige „CC Hold“
@@ -129,6 +143,10 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
   der Editor zeigt nur Vorgabewerte)
 
 ## Behobene Probleme
+- 19.12.: Nach Klick auf „Oben halten“ verschwand das Fenster (Prozess lief weiter). Ursache:
+  Qt versteckt das Fenster beim Ändern der Flags, der Code zeigte es nur wieder an, wenn es
+  danach noch sichtbar war – nie. Lösung: Sichtbarkeit vorher merken. Gegenprobe: mit altem Code
+  bleibt das Fenster im Test unsichtbar, mit neuem sichtbar.
 - 19.12.: Fenster blieb bei „Kein Device auf einer normalen Spur gewählt“ hängen (nach Umbenennen
   von Hybrid.toml + Neu laden). Ursache (Log AbletonOSC): AbletonOSC merkt sich Wert-Listener nach
   Spur/Device/Parameter-Nummer; stand dort inzwischen ein anderes Device, wirft Live beim Abmelden
