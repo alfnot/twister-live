@@ -5,6 +5,9 @@ Gemessen am 19.12.2026 (aseqdump, Preset djtt-ableton):
   Regler oben links = CC 0 (Bank 1: CC 0-15)
 - Druecken: Note on/off auf MIDI-Kanal 2 (mido: channel=1)
 - Ein CC an den Twister zurueck setzt den LED-Ring (und die Position).
+- Bank 1-4: CC 0-15 / 16-31 / 32-47 / 48-63 (Bank 2 = CC 16-23 laut DJTT-Notizen).
+- Bankwechsel: vermutlich CC 0-3 auf Kanal 4 (mido channel=3) – NICHT geprueft;
+  wird ausgewertet, falls er kommt. Sonst erkennt das Programm die Bank am CC des Reglers.
 
 Der Port wird ueber den Namen gesucht, weil sich die ALSA-Nummer (24:0)
 nach Neustart oder Umstecken aendern kann.
@@ -15,6 +18,7 @@ from PySide6.QtCore import QObject, Signal
 
 PORT_NAME_PART = "Midi Fighter Twister"
 ENCODER_CHANNEL = 0  # MIDI-Kanal 1
+SYSTEM_CHANNEL = 3   # MIDI-Kanal 4 (Bankwechsel, ungeprueft)
 
 
 def _find_port(names):
@@ -27,6 +31,8 @@ def _find_port(names):
 class Twister(QObject):
     # Regler-Nummer (CC), Wert 0-127
     encoder_turned = Signal(int, int)
+    # Bank 0-3
+    bank_changed = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -42,6 +48,9 @@ class Twister(QObject):
     def _on_midi(self, msg):
         if msg.type == "control_change" and msg.channel == ENCODER_CHANNEL:
             self.encoder_turned.emit(msg.control, msg.value)
+        elif (msg.type == "control_change" and msg.channel == SYSTEM_CHANNEL
+              and msg.control < 4 and msg.value == 127):
+            self.bank_changed.emit(msg.control)
 
     def set_ring(self, encoder, value):
         """LED-Ring (und Position) eines Reglers setzen, value 0-127."""
