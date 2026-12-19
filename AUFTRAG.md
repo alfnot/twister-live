@@ -1,4 +1,4 @@
-# twister-live – AUFTRAG (Version 10, 19.12.2026)
+# twister-live – AUFTRAG (Version 11, 19.12.2026)
 
 Rechner: Musik-Rechner (cachyos-musik), Live 12.4.7 nativ (linux-native-ableton), Shell fish
 Ordner: ~/src/twister-live (uv-Projekt, Python 3.14)
@@ -107,6 +107,17 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
   - Nach dem Senden waren Regler 9–12 hellblau (aktive Farbe, Zustand hing fest); einmal
     drücken setzte sie zurück
   - MFT-Editor-Vorschau zeichnet die AKTIVE Farbe (darum dort alles weiss)
+- 0.6: relative Regler (Entscheid 19.12.: fein mit Beschleunigung)
+  - Tests vorab mit `presets/twister-live-reltest.json` (nur Regler 1 relativ):
+    sendet nur 65 (+1) / 63 (−1), auch schnell keine grösseren Werte; LED-Ring folgt den Werten
+    von twister-live wie im absoluten Modus; 120 Nachrichten pro Umdrehung („Responsive“)
+  - twister-live erkennt pro Regler am Preset (Feld 8 = 2), ob er relativ ist
+  - Einstellungen `einstellungen.toml` [relativ]: umdrehungen_ganzer_bereich 2.0,
+    beschleunigung_max 4.0 (ab 60 Nachrichten/s = ½ Umdr./s), umschalter_pro_umdrehung 8,
+    nachrichten_pro_umdrehung 120; fehlende Werte = diese Vorgaben
+  - eigener Wert pro Parameter, Live-Rückmeldungen 0,3 s nach eigener Drehung ignoriert
+    (sonst springen ältere Echos zurück); Ring sofort aus eigenem Wert
+  - Preset `presets/twister-live-relativ.json`: wie twister-live.json, alle 64 Regler relativ
 - Twister-Einstellungen (MFT Editor, Pull 19.12., Preset djtt-ableton): System-Kanal 4;
   Regler 1 Bank 1: CC 0 Kanal 1, Detent an, „Responsive“, Drücker „Note Hold“ Note 0 Kanal 2;
   Seitentasten: „Bank Side Buttons“ an, Taste 2 = Bank Down, Taste 5 = Bank Up, übrige „CC Hold“
@@ -137,5 +148,4 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
 - Klassennamen von Racks/Max-Devices prüfen
 - eigenes Preset ausbauen: eindeutige Seitentasten (Bank 1–4), evtl. relative Regler
 - feste Plätze auch für Namen mit Nummer (z. B. Presswerk „Output Gain 1“)
-- absolut vs. relativ (feinere Auflösung)
 - AbletonOSC nur auf 127.0.0.1 lauschen lassen (jetzt 0.0.0.0)

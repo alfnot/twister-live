@@ -1,5 +1,11 @@
 """twister-live: Hauptprogramm (Steuerlogik + Fenster).
 
+Version 0.6 (19.12.2026):
+- Relative Regler: steht ein Regler im Twister-Preset auf "Enc 3FH/41H" (sendet 65 = +1,
+  63 = -1), rechnet twister-live selbst: fein bei langsamem Drehen, Beschleunigung bei
+  schnellem; Umschalter in groben Schritten. Einstellungen in einstellungen.toml [relativ].
+  Absolute Regler funktionieren wie bisher (erkannt pro Regler am Preset).
+
 Version 0.5 (19.12.2026):
 - Jedes Feld zeigt unten einen Farbbalken in der Farbe, die der Regler am Twister hat
   (inaktive Farbe aus dem MFT-Editor-Preset, je Bank; siehe twister_colors.py)
@@ -48,6 +54,7 @@ SLOTS = mapping.SLOTS
 PAGES = mapping.PAGES
 POLL_MS = 250
 NO_DEVICE_AFTER_S = 1.0  # so lange ohne gueltige Antwort -> "kein Device"
+REL_ACCEL_FROM = 60.0  # relativ: ab so vielen Nachrichten/s beginnt die Beschleunigung (= ½ Umdr./s)
 ECHO_WINDOW_S = 0.3  # so lange nach einer Drehung keine Rueckmeldung an denselben Ring
 INFO_KEYS = ("name", "min", "max", "is_quantized", "device_name", "class_name")
 
@@ -237,6 +244,10 @@ class Controller:
         self.map_path = None
         self.prio_error = None
         self.colors, self.colors_info = twister_colors.load_colors()
+        self.relativ, self.rel = twister_colors.load_relative()
+        self.values = {}           # Parameter-Index -> aktueller Wert (fuer relative Regler)
+        self.rel_acc = {}          # CC -> Zaehler fuer Umschalter
+        self.rel_last = {}         # CC -> Zeit der letzten relativen Nachricht
 
         live.message.connect(self.on_live)
         twister.encoder_turned.connect(self.on_encoder)
@@ -454,6 +465,12 @@ class Controller:
         lo, hi, _ = self.minmax[idx]
         ring = 0 if hi <= lo else round((float(values[3]) - lo) / (hi - lo) * 127)
         now = time.monotonic()
+        # Eigenen Wert fuer relative Regler nachfuehren – aber nicht direkt nach einer eigenen
+        # Drehung: dann sind die Rueckmeldungen von Live aelter als der eigene Wert.
+        recent = any(now - self.last_turn.get(p * SLOTS + s, 0) <= ECHO_WINDOW_S
+                     for p, s in self.positions[idx])
+        if not recent or idx not in self.values:
+            self.values[idx] = float(values[3])
         for p, s in self.positions[idx]:
             cc = p * SLOTS + s
             # Rueckmeldung auf eine eigene Drehung nicht an den Ring zurueckschicken (sonst Ruckeln)
@@ -481,12 +498,52 @@ class Controller:
         if idx is None:
             return  # Regler frei
         lo, hi, quantized = self.minmax[idx]
-        new = lo + value / 127 * (hi - lo)
-        if quantized:
-            new = round(new)
-        self.last_turn[cc] = time.monotonic()
+        now = time.monotonic()
+        if cc < len(self.relativ) and self.relativ[cc]:
+            new = self.relative_step(cc, idx, value, lo, hi, quantized, now)
+            if new is None:
+                return
+        else:
+            new = lo + value / 127 * (hi - lo)
+            if quantized:
+                new = round(new)
+        self.last_turn[cc] = now
         spur, device = self.current
         self.live.send("/live/device/set/parameter/value", spur, device, idx, float(new))
+
+    def relative_step(self, cc, idx, value, lo, hi, quantized, now):
+        """Relativer Regler: 65 = +1, 63 = -1 (auch 64+n / 64-n werden akzeptiert).
+        -> neuer Wert oder None (noch kein Schritt, z. B. Umschalter)."""
+        richtung = value - 64
+        if richtung == 0 or idx not in self.values:
+            return None
+        cur = self.values[idx]
+        n_rev = float(self.rel["nachrichten_pro_umdrehung"])
+        if quantized:
+            pro_schritt = max(1, round(n_rev / max(1, self.rel["umschalter_pro_umdrehung"])))
+            acc = self.rel_acc.get(cc, 0)
+            if acc and (acc > 0) != (richtung > 0):
+                acc = 0   # Richtungswechsel: neu zaehlen
+            acc += richtung
+            if abs(acc) < pro_schritt:
+                self.rel_acc[cc] = acc
+                return None
+            self.rel_acc[cc] = 0
+            new = round(cur) + (1 if acc > 0 else -1)
+        else:
+            # Beschleunigung aus dem Abstand zur letzten Nachricht dieses Reglers
+            dt = now - self.rel_last.get(cc, 0)
+            self.rel_last[cc] = now
+            rate = 1.0 / dt if dt > 0 else 1000.0          # Nachrichten pro Sekunde
+            factor = min(self.rel["beschleunigung_max"], max(1.0, rate / REL_ACCEL_FROM))
+            step = (hi - lo) / (n_rev * self.rel["umdrehungen_ganzer_bereich"])
+            new = cur + richtung * step * factor
+        new = min(hi, max(lo, new))
+        self.values[idx] = new
+        # Ring sofort aus dem eigenen Wert setzen (Rueckmeldung von Live wird kurz ignoriert)
+        ring = 0 if hi <= lo else round((new - lo) / (hi - lo) * 127)
+        self.twister.set_ring(cc, ring)
+        return new
 
     # ------------------------------------------------------------- Zuordnen im Fenster
     def assign_slot(self, slot_nr):
@@ -544,6 +601,7 @@ class Controller:
 
     def reload(self):
         self.colors, self.colors_info = twister_colors.load_colors()
+        self.relativ, self.rel = twister_colors.load_relative()
         self.show_page()
         if self.current is not None:
             self.request_device(self.current)

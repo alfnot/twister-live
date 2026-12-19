@@ -9,6 +9,10 @@ Bank 1 Regler 1-8 blau = inaktiv 6, Regler 9-16 dunkel = inaktiv 0).
 
 Einstellung: ~/.config/twister-live/einstellungen.toml
     twister_preset = "~/Apps/mft-presets/djtt-ableton.json"
+
+Seit 0.6 liest dieses Modul aus dem Preset auch, welche Regler relativ senden
+(Feld 8 = encoder_midi_type, 2 = "Enc 3FH/41H"), und die Regler-Einstellungen
+fuer den relativen Modus aus einstellungen.toml (Abschnitt [relativ]).
 """
 
 import json
@@ -22,8 +26,18 @@ DEFAULT_SETTINGS_TEXT = '''# twister-live Einstellungen
 # der Regler fuer das Fenster. Nach Aenderungen im MFT Editor das Preset dort speichern
 # (File -> Export) und in twister-live "Neu laden" klicken.
 twister_preset = "~/Apps/mft-presets/djtt-ableton.json"
+
+# Nur fuer Regler, die im Preset auf relativ ("Enc 3FH/41H") stehen.
+# Werte nach Aenderung mit "Neu laden" uebernehmen.
+[relativ]
+umdrehungen_ganzer_bereich = 2.0   # langsam drehen: so viele Umdrehungen fuer 0-100 %
+beschleunigung_max = 4.0           # schnell drehen: hoechstens so viel schneller
+umschalter_pro_umdrehung = 8       # Umschalter (z. B. Filter Type): Wechsel pro Umdrehung
+nachrichten_pro_umdrehung = 120    # gemessen 19.12.2026 (Empfindlichkeit "Responsive")
 '''
 
+TYPE_FIELD = 8        # encoder_midi_type
+REL_ENC = 2           # "Enc 3FH/41H"
 ACTIVE_FIELD = 9
 INACTIVE_FIELD = 10
 
@@ -90,3 +104,32 @@ def load_colors():
     except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
         return None, f"Twister-Preset nicht lesbar ({path}): {e}"
     return farben, f"Farben: {path.name}"
+
+
+REL_DEFAULTS = {
+    "umdrehungen_ganzer_bereich": 2.0,
+    "beschleunigung_max": 4.0,
+    "umschalter_pro_umdrehung": 8,
+    "nachrichten_pro_umdrehung": 120,
+}
+
+
+def load_relative():
+    """-> (relativ: 64 x bool je Regler, einstellungen: dict).
+
+    relativ aus dem Preset (Feld 8 == 2); fehlt das Preset: alle False (= absolut wie bisher).
+    Einstellungen aus [relativ] in einstellungen.toml, fehlende Werte = Vorgaben.
+    """
+    einstellungen = dict(REL_DEFAULTS)
+    relativ = [False] * 64
+    try:
+        path = preset_path()
+        data = tomllib.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+        for k, v in data.get("relativ", {}).items():
+            if k in einstellungen:
+                einstellungen[k] = type(REL_DEFAULTS[k])(v)
+        enc = json.loads(path.read_text(encoding="utf-8"))["encoders"]
+        relativ = [int(e[TYPE_FIELD]) == REL_ENC for e in enc[:64]]
+    except (OSError, ValueError, KeyError, IndexError, TypeError, tomllib.TOMLDecodeError):
+        pass
+    return relativ, einstellungen
