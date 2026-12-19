@@ -165,6 +165,7 @@ DEFAULT_PRIO_TEXT = '''# twister-live: automatische Belegung fuer Devices OHNE e
 
 # Feste Plaetze auf Seite 1: Regler-Nummer (1-16) = moegliche Parameternamen.
 # Der erste Name, den das Device hat, kommt auf diesen Regler.
+# Hat das Device keinen davon, bleibt der Regler leer (damit er nie etwas anderes steuert).
 # Vergleich: ganzer Name, Gross-/Kleinschreibung egal.
 [fest]
 4 = ["Dry/Wet", "Mix", "Wet", "Dry/Wet Mix", "Blend"]
@@ -173,7 +174,8 @@ DEFAULT_PRIO_TEXT = '''# twister-live: automatische Belegung fuer Devices OHNE e
 # Danach werden die freien Plaetze in dieser Reihenfolge gefuellt:
 # zuerst alle Parameter mit dem ersten Wort, dann dem zweiten usw.
 # Ein Wort trifft, wenn ein Wort im Parameternamen damit BEGINNT
-# ("Reso" trifft "Resonance", "Freq" trifft "EQ Lo Freq"); Gross-/Kleinschreibung egal.
+# ("Reso" trifft "Resonance", "Freq" trifft "EQ Lo Freq", "S/C" trifft "S/C Gain");
+# Gross-/Kleinschreibung egal.
 [reihenfolge]
 woerter = [
   "Cutoff", "Freq", "Reso", "Drive", "Decay", "Size", "Time", "Feedback",
@@ -183,7 +185,7 @@ woerter = [
 
 # Parameter mit diesen Woertern kommen ganz nach hinten (nach Lives uebriger Reihenfolge).
 [hinten]
-woerter = ["EQ", "Sync", "16th", "On", "LFO"]
+woerter = ["EQ", "Sync", "16th", "On", "LFO", "S/C"]
 '''
 
 
@@ -218,10 +220,15 @@ def load_priority():
 
 
 def _trifft(name, wort):
-    """True, wenn ein Wort im Namen mit 'wort' beginnt (Gross-/Kleinschreibung egal)."""
+    """True, wenn ein Wort im Namen mit 'wort' beginnt (Gross-/Kleinschreibung egal).
+
+    Woerter werden an Leerzeichen getrennt; zusaetzlich zaehlen die Teile bei / - .
+    So trifft "S/C" den Namen "S/C Gain" und "Wet" den Namen "Dry/Wet".
+    """
     wl = wort.lower()
-    teile = name.lower().replace("/", " ").replace("-", " ").replace(".", " ").split()
-    return any(t.startswith(wl) for t in teile)
+    grob = name.lower().split()
+    fein = name.lower().replace("/", " ").replace("-", " ").replace(".", " ").split()
+    return any(t.startswith(wl) for t in grob + fein)
 
 
 def priority_pages(names, fest, woerter, hinten=()):
@@ -235,6 +242,7 @@ def priority_pages(names, fest, woerter, hinten=()):
         if i != 0 and n not in pool:
             pool.append(n)
     page1 = [""] * SLOTS
+    reserviert = set(fest)   # feste Plaetze bleiben leer, wenn das Device keinen passenden Parameter hat
     for slot, varianten in sorted(fest.items()):
         for v in varianten:  # Reihenfolge der Varianten zaehlt
             treffer = next((n for n in pool if n.lower() == v.lower()), None)
@@ -253,7 +261,7 @@ def priority_pages(names, fest, woerter, hinten=()):
     ordered += hinten_liste
     it = iter(ordered)
     for s in range(SLOTS):
-        if not page1[s]:
+        if not page1[s] and s not in reserviert:
             page1[s] = next(it, "")
     pages = [page1]
     rest = list(it)

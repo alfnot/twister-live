@@ -1,4 +1,4 @@
-# twister-live – AUFTRAG (Version 6, 19.12.2026)
+# twister-live – AUFTRAG (Version 7, 19.12.2026)
 
 Rechner: Musik-Rechner (cachyos-musik), Live 12.4.7 nativ (linux-native-ableton), Shell fish
 Ordner: ~/src/twister-live (uv-Projekt, Python 3.14)
@@ -79,9 +79,10 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
     erst Regler 11), „Type“ aus `[hinten]` (Filter Type/Algo Type sind wichtig), „LFO“ nach hinten
   - Ergebnis Auto Filter Seite 1: Frequency, Resonance, Drive, Dry/Wet / Env Amount, Env Attack,
     Env Release, Output / S/C Gain, Filter Morph, Filter Type, Filter Slope / …
-  - Grenze: „S/C“ als Wort trifft nichts (Namen werden bei „/“ zerlegt)
-  - Fester Platz ohne passenden Parameter wird mit dem nächsten Parameter aufgefüllt
-    (Alternative „leer lassen“ offen)
+  - Korrektur 19.12.: Wörter mit „/“ treffen jetzt („S/C“ trifft „S/C Gain“); Namen werden an
+    Leerzeichen getrennt und zusätzlich bei / - . zerlegt. „S/C“ neu in `[hinten]` (Vorgabe)
+  - Fester Platz ohne passenden Parameter bleibt leer (Korrektur 19.12.; vorher aufgefüllt –
+    so steuert Regler 8 nie etwas anderes als Output)
   - „Vorlage erzeugen“ nutzt dieselbe Reihenfolge
 - Twister-Einstellungen (MFT Editor, Pull 19.12., Preset djtt-ableton): System-Kanal 4;
   Regler 1 Bank 1: CC 0 Kanal 1, Detent an, „Responsive“, Drücker „Note Hold“ Note 0 Kanal 2;
