@@ -1,4 +1,4 @@
-# twister-live – AUFTRAG (Version 7, 19.12.2026)
+# twister-live – AUFTRAG (Version 8, 19.12.2026)
 
 Rechner: Musik-Rechner (cachyos-musik), Live 12.4.7 nativ (linux-native-ableton), Shell fish
 Ordner: ~/src/twister-live (uv-Projekt, Python 3.14)
@@ -84,6 +84,17 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
   - Fester Platz ohne passenden Parameter bleibt leer (Korrektur 19.12.; vorher aufgefüllt –
     so steuert Regler 8 nie etwas anderes als Output)
   - „Vorlage erzeugen“ nutzt dieselbe Reihenfolge
+- 0.5: Farben im Fenster = Farben am Twister (Wunsch: einfach dieselbe Farbe wie am Regler)
+  - Farbbalken unten in jedem Feld (wie das Farbsegment am Regler), je Bank/Seite
+  - Quelle: MFT-Editor-Preset (JSON), Pfad in `~/.config/twister-live/einstellungen.toml`
+    (`twister_preset`, Vorgabe `~/Apps/mft-presets/djtt-ableton.json`); wird bei Start und
+    „Neu laden“ gelesen
+  - Feldbedeutung und Farbtabelle aus dem MFT Editor (model/config.py: Feld 9 aktiv,
+    Feld 10 inaktiv; model/color_map.py: 128 Farben aus der Firmware, 0 = aus)
+  - Am Gerät leuchtet im Normalzustand die INAKTIVE Farbe (Foto 19.12.: Bank 1 Regler 1–8 blau
+    = inaktiv 6, 9–16 dunkel = inaktiv 0) → das Fenster zeigt die inaktive Farbe
+  - Grenze: Ändert man Farben im MFT Editor, muss das Preset als Datei gespeichert werden;
+    twister-live liest nicht vom Gerät
 - Twister-Einstellungen (MFT Editor, Pull 19.12., Preset djtt-ableton): System-Kanal 4;
   Regler 1 Bank 1: CC 0 Kanal 1, Detent an, „Responsive“, Drücker „Note Hold“ Note 0 Kanal 2;
   Seitentasten: „Bank Side Buttons“ an, Taste 2 = Bank Down, Taste 5 = Bank Up, übrige „CC Hold“
@@ -100,7 +111,7 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
 
 ## Offen / nächste Schritte
 - prüfen, ob der Twister beim Bankwechsel eine Meldung sendet (vermutet: Kanal 4, CC 0–3)
-- Farben (in Zuordnungsdatei), Klassennamen von Racks/Max-Devices prüfen
+- Klassennamen von Racks/Max-Devices prüfen
 - eigenes Twister-Preset für twister-live (Idee 19.12.): eindeutige Seitentasten (Bank 1–4),
   evtl. relative Regler; als Datei ins Repo
 - absolut vs. relativ (feinere Auflösung)

@@ -1,5 +1,9 @@
 """twister-live: Hauptprogramm (Steuerlogik + Fenster).
 
+Version 0.5 (19.12.2026):
+- Jedes Feld zeigt unten einen Farbbalken in der Farbe, die der Regler am Twister hat
+  (inaktive Farbe aus dem MFT-Editor-Preset, je Bank; siehe twister_colors.py)
+
 Version 0.4 (19.12.2026):
 - Devices ohne eigene Datei werden nach ~/.config/twister-live/prioritaet.toml belegt
   (feste Plaetze z. B. Dry/Wet = Regler 4, dann Woerter-Reihenfolge, "hinten"-Woerter zuletzt);
@@ -36,6 +40,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFrame,
 
 from . import __version__
 from . import mapping
+from . import twister_colors
 from .live_link import LiveLink
 from .twister import Twister
 
@@ -72,6 +77,19 @@ class Slot(QFrame):
         for w in (self.number, self.name, self.value):
             layout.addWidget(w)
         layout.addStretch()
+        # Farbbalken wie das Farbsegment unten am Twister-Regler
+        self.bar = QFrame()
+        self.bar.setFixedHeight(7)
+        layout.addWidget(self.bar)
+        self.set_color(None)
+
+    def set_color(self, color):
+        """color = '#rrggbb' oder None (Regler am Twister dunkel)."""
+        # Nummer bleibt grau: reines Blau (z. B. #0009ff) ist auf dunklem Grund schlecht lesbar
+        if color:
+            self.bar.setStyleSheet(f"background: {color}; border: none; border-radius: 3px;")
+        else:
+            self.bar.setStyleSheet("background: #333; border: none; border-radius: 3px;")
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -217,6 +235,7 @@ class Controller:
         self.track_name = ""
         self.map_path = None
         self.prio_error = None
+        self.colors, self.colors_info = twister_colors.load_colors()
 
         live.message.connect(self.on_live)
         twister.encoder_turned.connect(self.on_encoder)
@@ -236,6 +255,7 @@ class Controller:
         self.timer = QTimer()
         self.timer.timeout.connect(lambda: live.send("/live/view/get/selected_device"))
         self.timer.start(POLL_MS)
+        self.show_page()   # Farben schon vor dem ersten Device zeigen
 
     # ---------------------------------------------------------------- Live -> Programm
     def on_live(self, address, values):
@@ -335,7 +355,7 @@ class Controller:
                            bool(self.info["is_quantized"][i])) for i in self.positions}
         self.value_text = {}
         self.track_name = ""
-        self.window.source_label.setText(source)
+        self.window.source_label.setText(f"{source} | {self.colors_info}")
         self.live.send("/live/track/get/name", spur)
         if self.page >= len(self.pages):
             self.page = 0
@@ -361,6 +381,7 @@ class Controller:
         labels = self.labels[self.page] if self.page < len(self.labels) else []
         idx_row = self.pages[self.page] if self.page < len(self.pages) else []
         for s, slot in enumerate(self.window.slots):
+            slot.set_color(self.colors[self.page * SLOTS + s] if self.colors else None)
             if s < len(labels):
                 name, missing = labels[s]
                 idx = idx_row[s]
@@ -394,6 +415,7 @@ class Controller:
         self.window.source_label.setText("")
         for slot in self.window.slots:
             slot.clear()
+        self.show_page()
         for cc in range(SLOTS * PAGES):
             self.twister.set_ring(cc, 0)
 
@@ -508,6 +530,8 @@ class Controller:
                                 f"Datei existiert schon, nicht überschrieben:\n{self.map_path}")
 
     def reload(self):
+        self.colors, self.colors_info = twister_colors.load_colors()
+        self.show_page()
         if self.current is not None:
             self.request_device(self.current)
 
