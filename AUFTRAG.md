@@ -1,4 +1,4 @@
-# twister-live – AUFTRAG (Version 8, 19.12.2026)
+# twister-live – AUFTRAG (Version 9, 19.12.2026)
 
 Rechner: Musik-Rechner (cachyos-musik), Live 12.4.7 nativ (linux-native-ableton), Shell fish
 Ordner: ~/src/twister-live (uv-Projekt, Python 3.14)
@@ -64,7 +64,10 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
 - 0.1 läuft (19.12., Commit be6b54f, GitHub alfnot/twister-live privat)
 - 0.2 läuft (19.12., Commit eb1e101): eigene Reihenfolge per Datei und Seitenwechsel über Bank getestet
 - 0.3 läuft (19.12., Commit e270896)
-- 0.4 läuft (19.12., getestet mit Auto Filter, Prioritätsdatei von Hand angepasst)
+- 0.4 läuft (19.12., Commit 390310e; Korrektur 69e82fb); leerer fester Platz bestätigt (Presswerk)
+- 0.5 läuft (19.12., Commit 1e66f3a): Farben in Fenster und Twister gleich
+- Übertragungsfehler 19.12.: app.py kam veraltet auf dem Musik-Rechner an → seither nach jeder
+  Übertragung zurücklesen und vergleichen
 
 - 0.4: Priorität für Devices ohne eigene Datei (Kombination aus festen Plätzen + Wortliste
   gewählt; Lives „Best of“-Bänke zurückgestellt, ungeprüft ob verfügbar)
@@ -95,6 +98,15 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
     = inaktiv 6, 9–16 dunkel = inaktiv 0) → das Fenster zeigt die inaktive Farbe
   - Grenze: Ändert man Farben im MFT Editor, muss das Preset als Datei gespeichert werden;
     twister-live liest nicht vom Gerät
+- Eigenes Preset `presets/twister-live.json` (19.12., Commit 1e66f3a): Kopie von djtt-ableton.json,
+  nur Farben geändert – 16 Farben pro Feld, gleich in allen 4 Bänken (inaktiv 1, 16, 22, 29,
+  36, 45, 59, 63, 64, 67, 71, 78, 85, 95, 105, 111), aktiv = 127 (blasses Blau-Weiss).
+  Im MFT Editor importiert und gesendet; `einstellungen.toml` zeigt darauf.
+  - Verworfen: Farben per MIDI von aussen setzen (Kanal 2, CC = Reglernummer, Wert = Farbe) –
+    Test 19.12. ohne Wirkung (vermutlich wegen Drücker-Typ „Note“; nicht weiter verfolgt)
+  - Nach dem Senden waren Regler 9–12 hellblau (aktive Farbe, Zustand hing fest); einmal
+    drücken setzte sie zurück
+  - MFT-Editor-Vorschau zeichnet die AKTIVE Farbe (darum dort alles weiss)
 - Twister-Einstellungen (MFT Editor, Pull 19.12., Preset djtt-ableton): System-Kanal 4;
   Regler 1 Bank 1: CC 0 Kanal 1, Detent an, „Responsive“, Drücker „Note Hold“ Note 0 Kanal 2;
   Seitentasten: „Bank Side Buttons“ an, Taste 2 = Bank Down, Taste 5 = Bank Up, übrige „CC Hold“
@@ -112,7 +124,7 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
 ## Offen / nächste Schritte
 - prüfen, ob der Twister beim Bankwechsel eine Meldung sendet (vermutet: Kanal 4, CC 0–3)
 - Klassennamen von Racks/Max-Devices prüfen
-- eigenes Twister-Preset für twister-live (Idee 19.12.): eindeutige Seitentasten (Bank 1–4),
-  evtl. relative Regler; als Datei ins Repo
+- eigenes Preset ausbauen: eindeutige Seitentasten (Bank 1–4), evtl. relative Regler
+- feste Plätze auch für Namen mit Nummer (z. B. Presswerk „Output Gain 1“)
 - absolut vs. relativ (feinere Auflösung)
 - AbletonOSC nur auf 127.0.0.1 lauschen lassen (jetzt 0.0.0.0)
