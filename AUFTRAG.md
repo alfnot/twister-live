@@ -1,4 +1,4 @@
-# twister-live – AUFTRAG (Version 9, 19.12.2026)
+# twister-live – AUFTRAG (Version 10, 19.12.2026)
 
 Rechner: Musik-Rechner (cachyos-musik), Live 12.4.7 nativ (linux-native-ableton), Shell fish
 Ordner: ~/src/twister-live (uv-Projekt, Python 3.14)
@@ -118,6 +118,17 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
   der Editor zeigt nur Vorgabewerte)
 
 ## Behobene Probleme
+- 19.12.: Fenster blieb bei „Kein Device auf einer normalen Spur gewählt“ hängen (nach Umbenennen
+  von Hybrid.toml + Neu laden). Ursache (Log AbletonOSC): AbletonOSC merkt sich Wert-Listener nach
+  Spur/Device/Parameter-Nummer; stand dort inzwischen ein anderes Device, wirft Live beim Abmelden
+  „Observer not connected“, AbletonOSC bricht ab und lässt den alten Eintrag stehen → jede neue
+  Anmeldung scheitert erneut. twister-live wertete jede /live/error-Meldung als „kein Device“
+  → Endlosschleife.
+  - Lösung 1 (lokaler Patch AbletonOSC, `abletonosc/device.py` im Remote-Scripts-Ordner von Live,
+    Original als `device.py.bak`): Fehler beim Abmelden abfangen, Eintrag trotzdem löschen;
+    dazu `prop` → `'value'` in der Warnung (NameError). Bei Update von Live/AbletonOSC neu machen.
+  - Lösung 2 (twister-live): /live/error setzt nicht mehr zurück (nur Ausgabe im Terminal);
+    „kein Device“ erst, wenn 1 s lang keine gültige Antwort auf die Device-Abfrage kommt.
 - 19.12.: Regler in Bank 3 bewegte zusätzlich einen Mixer-Send → Ursache: DJTT-Skript (Platz 3)
   und „Remote“ beim Twister-Eingang waren noch aktiv. Lösung: Platz 3 „Keine“, Remote + Track aus.
 

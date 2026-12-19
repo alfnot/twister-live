@@ -1,0 +1,21 @@
+--- a/abletonosc/device.py
++++ b/abletonosc/device.py
+@@ -120,10 +120,16 @@
+             if listener_key in self.listener_functions:
+                 self.logger.info("Removing listener for %s %s, property %s" % (self.class_identifier, str(params), 'value'))
+                 listener_function = self.listener_functions[listener_key]
+-                device.parameters[params[2]].remove_value_listener(listener_function)
++                # Patch twister-live (19.12.2026): Gehoerte der Listener zu einem Device, das nicht mehr
++                # an dieser Stelle steht, wirft Live "Observer not connected". Dann den Eintrag trotzdem
++                # loeschen (wie _stop_listen in handler.py), sonst bleibt er fuer immer haengen.
++                try:
++                    device.parameters[params[2]].remove_value_listener(listener_function)
++                except (RuntimeError, IndexError) as e:
++                    self.logger.info("Exception whilst removing listener (likely benign): %s" % e)
+                 del self.listener_functions[listener_key]
+             else:
+-                self.logger.warning("No listener function found for property: %s (%s)" % (prop, str(params)))
++                self.logger.warning("No listener function found for property: %s (%s)" % ('value', str(params)))
+ 
+         def device_set_parameter_value(device, params: Tuple[Any] = ()):
+             param_index, param_value = params[:2]

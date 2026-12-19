@@ -47,6 +47,7 @@ from .twister import Twister
 SLOTS = mapping.SLOTS
 PAGES = mapping.PAGES
 POLL_MS = 250
+NO_DEVICE_AFTER_S = 1.0  # so lange ohne gueltige Antwort -> "kein Device"
 ECHO_WINDOW_S = 0.3  # so lange nach einer Drehung keine Rueckmeldung an denselben Ring
 INFO_KEYS = ("name", "min", "max", "is_quantized", "device_name", "class_name")
 
@@ -252,8 +253,9 @@ class Controller:
         # AbletonOSC protokolliert sonst jede Wertaenderung in seine Logdatei
         live.send("/live/api/set/log_level", "warning")
 
+        self.last_selected = time.monotonic()
         self.timer = QTimer()
-        self.timer.timeout.connect(lambda: live.send("/live/view/get/selected_device"))
+        self.timer.timeout.connect(self.poll)
         self.timer.start(POLL_MS)
         self.show_page()   # Farben schon vor dem ersten Device zeigen
 
@@ -261,11 +263,14 @@ class Controller:
     def on_live(self, address, values):
         if address == "/live/view/get/selected_device":
             if len(values) >= 2:
+                self.last_selected = time.monotonic()
                 self.on_selected((int(values[0]), int(values[1])))
         elif address == "/live/error":
-            # z. B. Return-/Master-Spur gewaehlt oder Spur ohne Device
-            if self.current is not None or self.pending is not None:
-                self.reset("Kein Device auf einer normalen Spur gewählt")
+            # Korrektur 19.12.: frueher setzte JEDE Fehlermeldung zurueck – auch Fehler beim
+            # (Ab-)Melden von Listenern; das fuehrte mit "Observer not connected" zu einer
+            # Endlosschleife. Jetzt nur ins Terminal; "kein Device" erkennt poll() daran,
+            # dass die Abfrage des gewaehlten Devices ausbleibt.
+            print("AbletonOSC-Fehler:", *values, file=sys.stderr)
         elif address.startswith("/live/device/get/parameters/"):
             self.on_info(address.rsplit("/", 1)[1], values, multi=True)
         elif address == "/live/device/get/name":
@@ -280,6 +285,14 @@ class Controller:
             self.on_value(values)
         elif address == "/live/device/get/parameter/value_string":
             self.on_value_string(values)
+
+    def poll(self):
+        """Alle 250 ms: gewaehltes Device abfragen. Kommt 1 s lang keine gueltige Antwort
+        (Return-/Master-Spur, Spur ohne Device, nichts gewaehlt), Anzeige zuruecksetzen."""
+        self.live.send("/live/view/get/selected_device")
+        if (self.current is not None or self.pending is not None) and \
+                time.monotonic() - self.last_selected > NO_DEVICE_AFTER_S:
+            self.reset("Kein Device auf einer normalen Spur gewählt")
 
     def on_selected(self, sel):
         if sel == self.current:
