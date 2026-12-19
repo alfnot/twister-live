@@ -1,5 +1,10 @@
 """twister-live: Hauptprogramm (Steuerlogik + Fenster).
 
+Version 0.4 (19.12.2026):
+- Devices ohne eigene Datei werden nach ~/.config/twister-live/prioritaet.toml belegt
+  (feste Plaetze z. B. Dry/Wet = Regler 4, dann Woerter-Reihenfolge, "hinten"-Woerter zuletzt);
+  "Vorlage erzeugen" nutzt dieselbe Reihenfolge; Knopf "Priorität" oeffnet die Datei
+
 Version 0.3 (19.12.2026):
 - Feld im Fenster anklicken -> Parameter aus Liste waehlen -> Datei wird gespeichert
 - Knoepfe < > blaettern im Fenster und schalten den Twister auf dieselbe Bank
@@ -166,12 +171,13 @@ class MainWindow(QMainWindow):
         self.btn_template = QPushButton("Vorlage erzeugen")
         self.btn_reload = QPushButton("Neu laden")
         self.btn_folder = QPushButton("Ordner öffnen")
+        self.btn_prio = QPushButton("Priorität")
         top.addWidget(self.header)
         top.addStretch()
         top.addWidget(self.btn_prev)
         top.addWidget(self.page_label)
         top.addWidget(self.btn_next)
-        for b in (self.btn_template, self.btn_reload, self.btn_folder):
+        for b in (self.btn_template, self.btn_reload, self.btn_folder, self.btn_prio):
             top.addWidget(b)
         outer.addLayout(top)
 
@@ -210,6 +216,7 @@ class Controller:
         self.page = 0
         self.track_name = ""
         self.map_path = None
+        self.prio_error = None
 
         live.message.connect(self.on_live)
         twister.encoder_turned.connect(self.on_encoder)
@@ -217,6 +224,7 @@ class Controller:
         window.btn_template.clicked.connect(self.make_template)
         window.btn_reload.clicked.connect(self.reload)
         window.btn_folder.clicked.connect(self.open_folder)
+        window.btn_prio.clicked.connect(self.open_priority)
         window.btn_prev.clicked.connect(lambda: self.goto_page(self.page - 1))
         window.btn_next.clicked.connect(lambda: self.goto_page(self.page + 1))
         for slot in window.slots:
@@ -286,7 +294,7 @@ class Controller:
         self.map_path = mapping.mapping_path(cls, dev_name)
 
         page_names = None
-        source = f"Zuordnung: Standard (Lives Reihenfolge) – keine Datei {self.map_path}"
+        source = f"Zuordnung: automatisch nach {mapping.PRIO_PATH.name} – keine Datei {self.map_path}"
         if self.map_path.exists():
             try:
                 page_names = mapping.load_pages(self.map_path)
@@ -294,7 +302,9 @@ class Controller:
             except (ValueError, OSError) as e:
                 source = f"Fehler in {self.map_path}: {e} – Standard verwendet"
         if page_names is None:
-            page_names = mapping.default_pages(names)
+            page_names = self.auto_pages(names)
+            if self.prio_error:
+                source += f" | {self.prio_error}"
         self.page_names = [list(p) for p in page_names]
 
         # Namen -> Index (erstes Vorkommen; 'Device On' ist normal Index 0)
@@ -477,12 +487,18 @@ class Controller:
             return
         self.reload()
 
+    def auto_pages(self, names):
+        fest, woerter, hinten, self.prio_error = mapping.load_priority()
+        return mapping.priority_pages(names, fest, woerter, hinten)
+
     # ------------------------------------------------------------- Knoepfe
     def make_template(self):
         if self.current is None:
             QMessageBox.information(self.window, "twister-live", "Kein Device gewählt.")
             return
-        text = mapping.template_text(self.info["class_name"], self.info["device_name"], self.info["name"])
+        names = self.info["name"]
+        text = mapping.pages_text(self.info["class_name"], self.info["device_name"],
+                                  self.auto_pages(names), names)
         if mapping.write_template(self.map_path, text):
             QMessageBox.information(self.window, "twister-live",
                                     f"Vorlage geschrieben:\n{self.map_path}\n\n"
@@ -499,6 +515,10 @@ class Controller:
         folder = self.map_path.parent if self.map_path else mapping.BASE_DIR
         folder.mkdir(parents=True, exist_ok=True)
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
+    def open_priority(self):
+        mapping.load_priority()   # legt die Datei an, falls sie fehlt
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(mapping.PRIO_PATH)))
 
     def close(self):
         self.timer.stop()
@@ -521,7 +541,7 @@ def run():
         return
     window = MainWindow()
     controller = Controller(window, live, twister)
-    window.resize(820, 460)
+    window.resize(960, 470)
     window.show()
     code = app.exec()
     controller.close()

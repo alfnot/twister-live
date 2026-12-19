@@ -152,3 +152,113 @@ def save_pages(path: Path, text: str) -> None:
     tmp = path.with_suffix(".toml.tmp")
     tmp.write_text(text, encoding="utf-8")
     tmp.replace(path)
+
+
+# ---------------------------------------------------------------------------
+# Prioritaet (0.4): automatische Belegung fuer Devices ohne eigene Datei
+# ---------------------------------------------------------------------------
+PRIO_PATH = BASE_DIR.parent / "prioritaet.toml"
+
+DEFAULT_PRIO_TEXT = '''# twister-live: automatische Belegung fuer Devices OHNE eigene Zuordnungsdatei
+# (gilt auch fuer "Vorlage erzeugen"). Aenderungen wirken beim naechsten Device-Wechsel
+# oder mit "Neu laden".
+
+# Feste Plaetze auf Seite 1: Regler-Nummer (1-16) = moegliche Parameternamen.
+# Der erste Name, den das Device hat, kommt auf diesen Regler.
+# Vergleich: ganzer Name, Gross-/Kleinschreibung egal.
+[fest]
+4 = ["Dry/Wet", "Mix", "Wet", "Dry/Wet Mix", "Blend"]
+8 = ["Output", "Output Gain", "Out Gain", "Out", "Volume", "Level", "Gain"]
+
+# Danach werden die freien Plaetze in dieser Reihenfolge gefuellt:
+# zuerst alle Parameter mit dem ersten Wort, dann dem zweiten usw.
+# Ein Wort trifft, wenn ein Wort im Parameternamen damit BEGINNT
+# ("Reso" trifft "Resonance", "Freq" trifft "EQ Lo Freq"); Gross-/Kleinschreibung egal.
+[reihenfolge]
+woerter = [
+  "Cutoff", "Freq", "Reso", "Drive", "Decay", "Size", "Time", "Feedback",
+  "Amount", "Depth", "Rate", "Threshold", "Ratio", "Attack", "Release",
+  "Gain",
+]
+
+# Parameter mit diesen Woertern kommen ganz nach hinten (nach Lives uebriger Reihenfolge).
+[hinten]
+woerter = ["EQ", "Sync", "16th", "On", "LFO"]
+'''
+
+
+def load_priority():
+    """-> (fest: {slot_index: [namen]}, woerter: [str], hinten: [str], fehler: str|None).
+
+    Legt die Datei mit Vorgabewerten an, wenn sie fehlt.
+    """
+    fehler = None
+    if not PRIO_PATH.exists():
+        try:
+            PRIO_PATH.parent.mkdir(parents=True, exist_ok=True)
+            PRIO_PATH.write_text(DEFAULT_PRIO_TEXT, encoding="utf-8")
+        except OSError as e:
+            fehler = f"{PRIO_PATH} nicht angelegt: {e}"
+    try:
+        data = tomllib.loads(PRIO_PATH.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        fehler = f"Fehler in {PRIO_PATH}: {e} – Vorgabewerte verwendet"
+        data = tomllib.loads(DEFAULT_PRIO_TEXT)
+    fest = {}
+    for key, namen in data.get("fest", {}).items():
+        try:
+            slot = int(key) - 1
+        except ValueError:
+            continue
+        if 0 <= slot < SLOTS and isinstance(namen, list):
+            fest[slot] = [str(n) for n in namen]
+    woerter = [str(w) for w in data.get("reihenfolge", {}).get("woerter", [])]
+    hinten = [str(w) for w in data.get("hinten", {}).get("woerter", [])]
+    return fest, woerter, hinten, fehler
+
+
+def _trifft(name, wort):
+    """True, wenn ein Wort im Namen mit 'wort' beginnt (Gross-/Kleinschreibung egal)."""
+    wl = wort.lower()
+    teile = name.lower().replace("/", " ").replace("-", " ").replace(".", " ").split()
+    return any(t.startswith(wl) for t in teile)
+
+
+def priority_pages(names, fest, woerter, hinten=()):
+    """Seiten nach Prioritaet: feste Plaetze auf Seite 1, dann Woerter, dann Rest, 'hinten' zuletzt.
+
+    names = Lives Parameterliste (Index 0 = 'Device On' wird ausgelassen).
+    Doppelte Namen kommen nur einmal vor (Zuordnung ist nach Name).
+    """
+    pool = []
+    for i, n in enumerate(names):
+        if i != 0 and n not in pool:
+            pool.append(n)
+    page1 = [""] * SLOTS
+    for slot, varianten in sorted(fest.items()):
+        for v in varianten:  # Reihenfolge der Varianten zaehlt
+            treffer = next((n for n in pool if n.lower() == v.lower()), None)
+            if treffer:
+                page1[slot] = treffer
+                pool.remove(treffer)
+                break
+    hinten_liste = [n for n in pool if any(_trifft(n, w) for w in hinten)]
+    vorne = [n for n in pool if n not in hinten_liste]
+    ordered = []
+    for w in woerter:
+        for n in vorne:
+            if n not in ordered and _trifft(n, w):
+                ordered.append(n)
+    ordered += [n for n in vorne if n not in ordered]
+    ordered += hinten_liste
+    it = iter(ordered)
+    for s in range(SLOTS):
+        if not page1[s]:
+            page1[s] = next(it, "")
+    pages = [page1]
+    rest = list(it)
+    for p in range(0, len(rest), SLOTS):
+        if len(pages) >= PAGES:
+            break
+        pages.append(rest[p:p + SLOTS])
+    return pages

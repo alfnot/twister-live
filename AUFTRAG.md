@@ -1,4 +1,4 @@
-# twister-live – AUFTRAG (Version 4, 19.12.2026)
+# twister-live – AUFTRAG (Version 6, 19.12.2026)
 
 Rechner: Musik-Rechner (cachyos-musik), Live 12.4.7 nativ (linux-native-ableton), Shell fish
 Ordner: ~/src/twister-live (uv-Projekt, Python 3.14)
@@ -63,8 +63,26 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
 ## Stand
 - 0.1 läuft (19.12., Commit be6b54f, GitHub alfnot/twister-live privat)
 - 0.2 läuft (19.12., Commit eb1e101): eigene Reihenfolge per Datei und Seitenwechsel über Bank getestet
-- 0.3 geschrieben, offline geprüft (Bildschirmfotos Fenster + Auswahlliste); echter Test offen
+- 0.3 läuft (19.12., Commit e270896)
+- 0.4 läuft (19.12., getestet mit Auto Filter, Prioritätsdatei von Hand angepasst)
 
+- 0.4: Priorität für Devices ohne eigene Datei (Kombination aus festen Plätzen + Wortliste
+  gewählt; Lives „Best of“-Bänke zurückgestellt, ungeprüft ob verfügbar)
+  - Datei `~/.config/twister-live/prioritaet.toml`, wird beim ersten Start mit Vorgaben angelegt;
+    Knopf „Priorität“ öffnet sie
+  - `[fest]`: Regler-Nummer auf Seite 1 = Liste möglicher Namen (ganzer Name, erste Variante,
+    die das Device hat); Vorgabe: 4 = Dry/Wet/Mix/…, 8 = Output/Gain/…
+  - `[reihenfolge] woerter`: füllen die freien Plätze; Wort trifft, wenn ein Wort im
+    Parameternamen damit beginnt
+  - `[hinten] woerter`: ganz nach hinten (Vorgabe EQ, Sync, 16th, On, LFO)
+  - Vorgaben nach Test mit Auto Filter angepasst: „Freq“ direkt nach „Cutoff“ (sonst Frequency
+    erst Regler 11), „Type“ aus `[hinten]` (Filter Type/Algo Type sind wichtig), „LFO“ nach hinten
+  - Ergebnis Auto Filter Seite 1: Frequency, Resonance, Drive, Dry/Wet / Env Amount, Env Attack,
+    Env Release, Output / S/C Gain, Filter Morph, Filter Type, Filter Slope / …
+  - Grenze: „S/C“ als Wort trifft nichts (Namen werden bei „/“ zerlegt)
+  - Fester Platz ohne passenden Parameter wird mit dem nächsten Parameter aufgefüllt
+    (Alternative „leer lassen“ offen)
+  - „Vorlage erzeugen“ nutzt dieselbe Reihenfolge
 - Twister-Einstellungen (MFT Editor, Pull 19.12., Preset djtt-ableton): System-Kanal 4;
   Regler 1 Bank 1: CC 0 Kanal 1, Detent an, „Responsive“, Drücker „Note Hold“ Note 0 Kanal 2;
   Seitentasten: „Bank Side Buttons“ an, Taste 2 = Bank Down, Taste 5 = Bank Up, übrige „CC Hold“
@@ -80,7 +98,7 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
   und „Remote“ beim Twister-Eingang waren noch aktiv. Lösung: Platz 3 „Keine“, Remote + Track aus.
 
 ## Offen / nächste Schritte
-- 0.3 testen; prüfen, ob der Twister beim Bankwechsel eine Meldung sendet (vermutet: Kanal 4, CC 0–3)
+- prüfen, ob der Twister beim Bankwechsel eine Meldung sendet (vermutet: Kanal 4, CC 0–3)
 - Farben (in Zuordnungsdatei), Klassennamen von Racks/Max-Devices prüfen
 - eigenes Twister-Preset für twister-live (Idee 19.12.): eindeutige Seitentasten (Bank 1–4),
   evtl. relative Regler; als Datei ins Repo
