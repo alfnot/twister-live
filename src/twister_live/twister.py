@@ -6,8 +6,10 @@ Gemessen am 19.12.2026 (aseqdump, Preset djtt-ableton):
 - Druecken: Note on/off auf MIDI-Kanal 2 (mido: channel=1)
 - Ein CC an den Twister zurueck setzt den LED-Ring (und die Position).
 - Bank 1-4: CC 0-15 / 16-31 / 32-47 / 48-63 (Bank 2 = CC 16-23 laut DJTT-Notizen).
-- Bankwechsel: vermutlich CC 0-3 auf Kanal 4 (mido channel=3) – NICHT geprueft;
-  wird ausgewertet, falls er kommt. Sonst erkennt das Programm die Bank am CC des Reglers.
+- Bankwechsel von aussen: CC 0-3 mit Wert 127 auf Kanal 4 (mido channel=3) = Bank 1-4
+  (geprueft 19.12.2026: "Bank 1" gesendet -> Regler 1 sendet danach CC 0 statt CC 16).
+- Ob der Twister selbst einen Bankwechsel meldet, ist ungeprueft (die mittleren Seitentasten
+  senden nur Noten 9/12 auf Kanal 4). Das Programm erkennt die Bank sonst am CC des Reglers.
 
 Der Port wird ueber den Namen gesucht, weil sich die ALSA-Nummer (24:0)
 nach Neustart oder Umstecken aendern kann.
@@ -18,7 +20,7 @@ from PySide6.QtCore import QObject, Signal
 
 PORT_NAME_PART = "Midi Fighter Twister"
 ENCODER_CHANNEL = 0  # MIDI-Kanal 1
-SYSTEM_CHANNEL = 3   # MIDI-Kanal 4 (Bankwechsel, ungeprueft)
+SYSTEM_CHANNEL = 3   # MIDI-Kanal 4 (System-Kanal laut MFT Editor: 4)
 
 
 def _find_port(names):
@@ -57,6 +59,12 @@ class Twister(QObject):
         value = max(0, min(127, int(value)))
         self._out.send(mido.Message("control_change", channel=ENCODER_CHANNEL,
                                     control=encoder, value=value))
+
+    def select_bank(self, bank):
+        """Twister auf Bank 0-3 umschalten."""
+        if 0 <= bank < 4:
+            self._out.send(mido.Message("control_change", channel=SYSTEM_CHANNEL,
+                                        control=bank, value=127))
 
     def close(self):
         self._in.close()

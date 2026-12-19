@@ -111,3 +111,44 @@ def write_template(path: Path, text: str) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     return True
+
+
+def pages_text(class_name: str, device_name: str, pages, all_names) -> str:
+    """Zuordnungsdatei aus Seiten (Liste von Namenslisten) erzeugen.
+
+    Leere Seiten am Ende fallen weg; Parameter ohne Platz werden als Kommentar aufgelistet.
+    """
+    pages = [list(p) + [""] * (SLOTS - len(p)) for p in pages][:PAGES]
+    while pages and not any(pages[-1]):
+        pages.pop()
+    if not pages:
+        pages = [[""] * SLOTS]   # alles frei – trotzdem gueltige Datei
+    used = {n for p in pages for n in p if n}
+    rest = [n for i, n in enumerate(all_names) if i != 0 and n not in used]
+    lines = [
+        f"# twister-live Zuordnung fuer: {device_name} (Klasse {class_name})",
+        "# Jede [[seite]] = eine Twister-Bank (1-4), 16 Regler von links oben nach rechts unten.",
+        '# "" = Regler frei. Wird von twister-live beim Zuordnen im Fenster neu geschrieben',
+        "# (eigene Kommentare gehen dabei verloren).",
+        "",
+    ]
+    for nr, chunk in enumerate(pages, start=1):
+        lines.append(f"[[seite]]  # Bank {nr}")
+        lines.append("regler = [")
+        for r in range(0, SLOTS, 4):
+            lines.append("  " + ", ".join(_toml_str(n) for n in chunk[r:r + 4]) + ",")
+        lines.append("]")
+        lines.append("")
+    if rest:
+        lines.append("# Nicht zugeordnet:")
+        for n in rest:
+            lines.append(f"#   {_toml_str(n)}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def save_pages(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".toml.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(path)

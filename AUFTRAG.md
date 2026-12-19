@@ -1,4 +1,4 @@
-# twister-live – AUFTRAG (Version 2, 19.12.2026)
+# twister-live – AUFTRAG (Version 4, 19.12.2026)
 
 Rechner: Musik-Rechner (cachyos-musik), Live 12.4.7 nativ (linux-native-ableton), Shell fish
 Ordner: ~/src/twister-live (uv-Projekt, Python 3.14)
@@ -32,6 +32,13 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
   - ohne Datei: Lives Reihenfolge ohne „Device On“, 16 pro Seite, max. 4 Seiten
   - unbekannter Name in der Datei → Feld rot mit „? Name“
   - Fenster zeigt die Seite der zuletzt gedrehten Bank
+- 0.3: Zuordnen im Fenster (Variante A gewählt; B „Lernen in Live“ und C „Ziehen“ zurückgestellt)
+  - Feld anklicken → Liste aller Parameter mit Suchfeld (schon belegte grau mit „S<Seite>/<Regler>“),
+    „– frei –“ leert das Feld → Datei wird sofort gespeichert (ganz neu geschrieben, eigene
+    Kommentare gehen verloren) und neu geladen
+  - Knöpfe < > zum Blättern im Fenster; leere Seiten bis Bank 4 lassen sich so neu belegen
+  - < > schalten auch den Twister auf dieselbe Bank (Lösung a; b „nur Twister bestimmt“ und
+    c „nur Hinweis“ verworfen). Twister → Fenster weiterhin über den CC beim Drehen.
 
 ## Befunde
 - AbletonOSC läuft im nativen Live 12 (Log + Port 11000 geprüft)
@@ -55,10 +62,27 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
 
 ## Stand
 - 0.1 läuft (19.12., Commit be6b54f, GitHub alfnot/twister-live privat)
-- 0.2 geschrieben, offline mit nachgebildetem Live/Twister geprüft (Bildschirmfoto); echter Test offen
+- 0.2 läuft (19.12., Commit eb1e101): eigene Reihenfolge per Datei und Seitenwechsel über Bank getestet
+- 0.3 geschrieben, offline geprüft (Bildschirmfotos Fenster + Auswahlliste); echter Test offen
+
+- Twister-Einstellungen (MFT Editor, Pull 19.12., Preset djtt-ableton): System-Kanal 4;
+  Regler 1 Bank 1: CC 0 Kanal 1, Detent an, „Responsive“, Drücker „Note Hold“ Note 0 Kanal 2;
+  Seitentasten: „Bank Side Buttons“ an, Taste 2 = Bank Down, Taste 5 = Bank Up, übrige „CC Hold“
+- Bankwechsel von aussen funktioniert: CC 0–3, Wert 127, Kanal 4 = Bank 1–4 (Test: danach CC 0
+  statt 16). Erster Test wirkte erfolglos, weil der Wechsel am Gerät kaum sichtbar war.
+- Die mittleren Seitentasten senden nur Note 9 (links) / 12 (rechts) auf Kanal 4, kein
+  Bankwechsel; welche physische Taste „Bank Up/Down“ ist, ist ungeklärt
+- MFT Editor: vor „Pull“ prüfen, dass unten rechts „Connected …“ steht (sonst „No device“ und
+  der Editor zeigt nur Vorgabewerte)
+
+## Behobene Probleme
+- 19.12.: Regler in Bank 3 bewegte zusätzlich einen Mixer-Send → Ursache: DJTT-Skript (Platz 3)
+  und „Remote“ beim Twister-Eingang waren noch aktiv. Lösung: Platz 3 „Keine“, Remote + Track aus.
 
 ## Offen / nächste Schritte
-- 0.2 testen; prüfen, ob der Twister beim Bankwechsel eine Meldung sendet (vermutet: Kanal 4, CC 0–3)
+- 0.3 testen; prüfen, ob der Twister beim Bankwechsel eine Meldung sendet (vermutet: Kanal 4, CC 0–3)
 - Farben (in Zuordnungsdatei), Klassennamen von Racks/Max-Devices prüfen
+- eigenes Twister-Preset für twister-live (Idee 19.12.): eindeutige Seitentasten (Bank 1–4),
+  evtl. relative Regler; als Datei ins Repo
 - absolut vs. relativ (feinere Auflösung)
 - AbletonOSC nur auf 127.0.0.1 lauschen lassen (jetzt 0.0.0.0)

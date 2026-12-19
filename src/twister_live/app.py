@@ -1,5 +1,9 @@
 """twister-live: Hauptprogramm (Steuerlogik + Fenster).
 
+Version 0.3 (19.12.2026):
+- Feld im Fenster anklicken -> Parameter aus Liste waehlen -> Datei wird gespeichert
+- Knoepfe < > blaettern im Fenster und schalten den Twister auf dieselbe Bank
+
 Version 0.2 (19.12.2026):
 - Zuordnungsdateien pro Device (siehe mapping.py), Knopf "Vorlage erzeugen", "Neu laden"
 - Seiten = Twister-Baenke 1-4 (CC 0-63); das Fenster zeigt die Seite der zuletzt
@@ -18,11 +22,12 @@ Ablauf:
 import sys
 import time
 
-from PySide6.QtCore import QTimer, QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout,
-                               QLabel, QMainWindow, QMessageBox, QPushButton,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFrame,
+                               QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+                               QListWidget, QListWidgetItem, QMainWindow,
+                               QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
 from . import __version__
 from . import mapping
@@ -37,13 +42,19 @@ INFO_KEYS = ("name", "min", "max", "is_quantized", "device_name", "class_name")
 
 
 class Slot(QFrame):
-    """Ein Feld im 4x4-Raster = ein Twister-Regler."""
+    """Ein Feld im 4x4-Raster = ein Twister-Regler. Anklicken = Parameter zuordnen."""
+
+    clicked = Signal(int)
 
     def __init__(self, number):
         super().__init__()
+        self.slot_nr = number
+        self.setCursor(Qt.PointingHandCursor)
+        self.setToolTip("Klicken, um einen Parameter zuzuordnen")
         self.setFrameShape(QFrame.StyledPanel)
         self.setMinimumSize(150, 70)
         self.setStyleSheet("Slot { background: #2b2b2b; border: 1px solid #444; border-radius: 6px; }"
+                           "Slot:hover { border: 1px solid #888; }"
                            "QLabel { color: #ddd; background: transparent; }")
         layout = QVBoxLayout(self)
         self.number = QLabel(str(number + 1))
@@ -57,6 +68,11 @@ class Slot(QFrame):
             layout.addWidget(w)
         layout.addStretch()
 
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.clicked.emit(self.slot_nr)
+        super().mousePressEvent(event)
+
     def show_param(self, name, value_text="", missing=False):
         self.name.setText(name)
         self.name.setStyleSheet("font-weight: bold; font-size: 11pt;"
@@ -65,6 +81,65 @@ class Slot(QFrame):
 
     def clear(self):
         self.show_param("–", "")
+
+
+class ParamPicker(QDialog):
+    """Liste aller Parameter des Devices mit Suchfeld. Ergebnis: Name oder "" (= frei)."""
+
+    FREE = "– frei –"
+
+    def __init__(self, parent, title, names, used, current):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.resize(380, 520)
+        layout = QVBoxLayout(self)
+        self.filter = QLineEdit()
+        self.filter.setPlaceholderText("Suchen …")
+        self.list = QListWidget()
+        layout.addWidget(self.filter)
+        layout.addWidget(self.list)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        layout.addWidget(buttons)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        self.list.itemDoubleClicked.connect(lambda _: self.accept())
+        self.filter.textChanged.connect(self.apply_filter)
+
+        free = QListWidgetItem(self.FREE)
+        free.setData(Qt.UserRole, "")
+        self.list.addItem(free)
+        seen = set()
+        for n in names:
+            if n in seen:
+                continue   # doppelte Namen nur einmal (Zuordnung ist nach Name)
+            seen.add(n)
+            text = n + (f"    ({used[n]})" if n in used else "")
+            item = QListWidgetItem(text)
+            item.setData(Qt.UserRole, n)
+            if n in used:
+                item.setForeground(Qt.gray)
+            self.list.addItem(item)
+            if n == current:
+                self.list.setCurrentItem(item)
+        if self.list.currentItem() is None:
+            self.list.setCurrentRow(0)
+        self.filter.setFocus()
+
+    def apply_filter(self, text):
+        text = text.lower()
+        first = None
+        for i in range(self.list.count()):
+            item = self.list.item(i)
+            hide = bool(text) and text not in item.text().lower() and i != 0
+            item.setHidden(hide)
+            if not hide and first is None and i != 0:
+                first = item
+        if first is not None:
+            self.list.setCurrentItem(first)
+
+    def choice(self):
+        item = self.list.currentItem()
+        return None if item is None else item.data(Qt.UserRole)
 
 
 class MainWindow(QMainWindow):
@@ -84,12 +159,18 @@ class MainWindow(QMainWindow):
         self.header.setStyleSheet("color: #eee; font-size: 12pt; font-weight: bold;")
         self.page_label = QLabel("")
         self.page_label.setStyleSheet("color: #fc6; font-size: 11pt; font-weight: bold;")
+        self.btn_prev = QPushButton("<")
+        self.btn_next = QPushButton(">")
+        for b in (self.btn_prev, self.btn_next):
+            b.setFixedWidth(28)
         self.btn_template = QPushButton("Vorlage erzeugen")
         self.btn_reload = QPushButton("Neu laden")
         self.btn_folder = QPushButton("Ordner öffnen")
         top.addWidget(self.header)
         top.addStretch()
+        top.addWidget(self.btn_prev)
         top.addWidget(self.page_label)
+        top.addWidget(self.btn_next)
         for b in (self.btn_template, self.btn_reload, self.btn_folder):
             top.addWidget(b)
         outer.addLayout(top)
@@ -118,6 +199,7 @@ class Controller:
         self.pending = None        # (spur, device), fuer das gerade Infos geladen werden
         self.pending_since = 0.0
         self.info = {}             # siehe INFO_KEYS
+        self.page_names = []       # Seite -> Liste von Namen (wie in der Datei)
         self.pages = []            # Seite -> 16 x (Parameter-Index oder None)
         self.labels = []           # Seite -> 16 x (Anzeigename, fehlt?)
         self.positions = {}        # Parameter-Index -> [(seite, slot), …]
@@ -135,6 +217,10 @@ class Controller:
         window.btn_template.clicked.connect(self.make_template)
         window.btn_reload.clicked.connect(self.reload)
         window.btn_folder.clicked.connect(self.open_folder)
+        window.btn_prev.clicked.connect(lambda: self.goto_page(self.page - 1))
+        window.btn_next.clicked.connect(lambda: self.goto_page(self.page + 1))
+        for slot in window.slots:
+            slot.clicked.connect(self.assign_slot)
 
         # AbletonOSC protokolliert sonst jede Wertaenderung in seine Logdatei
         live.send("/live/api/set/log_level", "warning")
@@ -209,6 +295,7 @@ class Controller:
                 source = f"Fehler in {self.map_path}: {e} – Standard verwendet"
         if page_names is None:
             page_names = mapping.default_pages(names)
+        self.page_names = [list(p) for p in page_names]
 
         # Namen -> Index (erstes Vorkommen; 'Device On' ist normal Index 0)
         name_to_idx = {}
@@ -256,7 +343,11 @@ class Controller:
 
     def show_page(self):
         n_pages = max(1, len(self.pages))
-        self.window.page_label.setText(f"Seite {self.page + 1}/{n_pages}" if self.current else "")
+        if self.current:
+            extra = "" if self.page < len(self.pages) else " (leer)"
+            self.window.page_label.setText(f"Seite {self.page + 1}/{n_pages}{extra}")
+        else:
+            self.window.page_label.setText("")
         labels = self.labels[self.page] if self.page < len(self.labels) else []
         idx_row = self.pages[self.page] if self.page < len(self.pages) else []
         for s, slot in enumerate(self.window.slots):
@@ -272,6 +363,12 @@ class Controller:
             self.page = page
             self.show_page()
 
+    def goto_page(self, page):
+        """Seite im Fenster wechseln und den Twister auf dieselbe Bank schalten."""
+        if 0 <= page < PAGES:
+            self.set_page(page)
+            self.twister.select_bank(page)
+
     def stop_listening(self):
         for spur, device, idx in self.listening:
             self.live.send("/live/device/stop_listen/parameter/value", spur, device, idx)
@@ -281,7 +378,7 @@ class Controller:
         self.stop_listening()
         self.current = None
         self.pending = None
-        self.pages, self.labels, self.positions = [], [], {}
+        self.pages, self.labels, self.positions, self.page_names = [], [], {}, []
         self.window.header.setText(text)
         self.window.page_label.setText("")
         self.window.source_label.setText("")
@@ -345,6 +442,40 @@ class Controller:
         self.last_turn[cc] = time.monotonic()
         spur, device = self.current
         self.live.send("/live/device/set/parameter/value", spur, device, idx, float(new))
+
+    # ------------------------------------------------------------- Zuordnen im Fenster
+    def assign_slot(self, slot_nr):
+        if self.current is None:
+            return
+        names = self.info["name"]
+        used = {}
+        for p, pn in enumerate(self.page_names):
+            for s, n in enumerate(pn):
+                if n:
+                    used.setdefault(n, f"S{p + 1}/{s + 1}")
+        current = ""
+        if self.page < len(self.page_names) and slot_nr < len(self.page_names[self.page]):
+            current = self.page_names[self.page][slot_nr]
+        title = f"Seite {self.page + 1}, Regler {slot_nr + 1}"
+        dlg = ParamPicker(self.window, title, names, used, current)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        choice = dlg.choice()
+        if choice is None or choice == current:
+            return
+        while len(self.page_names) <= self.page:
+            self.page_names.append([])
+        row = self.page_names[self.page]
+        row.extend([""] * (SLOTS - len(row)))
+        row[slot_nr] = choice
+        text = mapping.pages_text(self.info["class_name"], self.info["device_name"],
+                                  self.page_names, names)
+        try:
+            mapping.save_pages(self.map_path, text)
+        except OSError as e:
+            QMessageBox.warning(self.window, "twister-live", f"Speichern fehlgeschlagen:\n{e}")
+            return
+        self.reload()
 
     # ------------------------------------------------------------- Knoepfe
     def make_template(self):
