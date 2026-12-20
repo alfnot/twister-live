@@ -100,8 +100,6 @@ All of them are created on demand and are plain text.
 
 Only on one machine: Linux (CachyOS), Ableton Live 12.4.7 running natively via [linux-native-ableton](https://github.com/velkajelka/linux-native-ableton), PipeWire/JACK, Twister with 2024-era firmware. macOS and Windows are untested; MIDI port names and "keep on top" may behave differently there.
 
-[`AUFTRAG.md`](AUFTRAG.md) is the (German) development log with all decisions and measurements.
-
 ## Credits and licence
 
 - twister-live: **GPL-3.0-or-later**, see [LICENSE](LICENSE).
