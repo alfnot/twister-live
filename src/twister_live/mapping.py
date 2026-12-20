@@ -15,6 +15,7 @@ Seite 1-4 = Twister-Bank 1-4.
 """
 
 import json
+import re
 import tomllib
 from pathlib import Path
 
@@ -231,6 +232,15 @@ def _trifft(name, wort):
     return any(t.startswith(wl) for t in grob + fein)
 
 
+def _gleich(name, variante):
+    return name.strip().lower() == variante.strip().lower()
+
+
+def _gleich_mit_nummer(name, variante):
+    """'Output Gain 1' passt zu 'Output Gain' (Leerzeichen + Zahl am Ende)."""
+    return re.fullmatch(re.escape(variante.strip().lower()) + r"\s*\d+", name.strip().lower()) is not None
+
+
 def priority_pages(names, fest, woerter, hinten=()):
     """Seiten nach Prioritaet: feste Plaetze auf Seite 1, dann Woerter, dann Rest, 'hinten' zuletzt.
 
@@ -244,12 +254,19 @@ def priority_pages(names, fest, woerter, hinten=()):
     page1 = [""] * SLOTS
     reserviert = set(fest)   # feste Plaetze bleiben leer, wenn das Device keinen passenden Parameter hat
     for slot, varianten in sorted(fest.items()):
-        for v in varianten:  # Reihenfolge der Varianten zaehlt
-            treffer = next((n for n in pool if n.lower() == v.lower()), None)
+        # 1. Durchgang: ganzer Name; 2. Durchgang (seit 20.12.2026): Name mit angehaengter
+        # Nummer, z. B. "Output Gain 1" fuer "Output Gain" – das erste in Lives Reihenfolge.
+        treffer = None
+        for passt in (_gleich, _gleich_mit_nummer):
+            for v in varianten:  # Reihenfolge der Varianten zaehlt
+                treffer = next((n for n in pool if passt(n, v)), None)
+                if treffer:
+                    break
             if treffer:
-                page1[slot] = treffer
-                pool.remove(treffer)
                 break
+        if treffer:
+            page1[slot] = treffer
+            pool.remove(treffer)
     hinten_liste = [n for n in pool if any(_trifft(n, w) for w in hinten)]
     vorne = [n for n in pool if n not in hinten_liste]
     ordered = []
