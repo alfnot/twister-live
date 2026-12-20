@@ -24,6 +24,6 @@ Macht Devices auf Return-Spuren und der Master-Spur erreichbar:
 Ein ähnlicher, offener Pull Request bei AbletonOSC (#189) erkennt Return-Spuren am Namensanfang
 ("A-…"); dieser Patch nimmt stattdessen die Position, damit Umbenennen nichts kaputt macht.
 
-Bei Entwickler angewendet auf
+Beim Entwickeln (Linux, linux-native-ableton) angewendet auf
 `~/.local/share/ableton-live-12/push3_opt/push3/products/live/Live/AppLive/Python/remote-scripts/AbletonOSC/`
 (Originale dort als `*.py.bak`). Nach einem Update von Live oder AbletonOSC neu anwenden.

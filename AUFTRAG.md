@@ -1,4 +1,4 @@
-# twister-live – AUFTRAG (Version 17, 20.12.2026)
+# twister-live – AUFTRAG (Version 18, 20.12.2026)
 
 Rechner: Musik-Rechner (cachyos-musik), Live 12.4.7 nativ (linux-native-ableton), Shell fish
 Ordner: ~/src/twister-live (uv-Projekt, Python 3.14)
@@ -152,12 +152,16 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
 - `pyproject.toml`: Version 0.9.0, Beschreibung, Lizenz, requires-python >=3.11 (Syntax mit
   3.11 geprüft, nicht laufen gelassen), E-Mail-Adresse entfernt; `.python-version` entfernt
 - Vorgabe-Preset in neuer `einstellungen.toml` = `presets/twister-live-relativ.json` im Repo
-  (bestehende Datei bei Entwickler unverändert)
+  (eine bestehende eigene Datei bleibt unverändert)
 - Menüeintrag: `scripts/install-desktop.sh` schreibt ihn mit dem echten Repo-Pfad;
   `twister-live.desktop` mit festem Pfad entfernt
 - `docs/screenshot.png` (Beispieldaten)
-- Offen: Repo öffentlich machen (Entscheid); E-Mail steht noch in alten Commits.
-  Pull Request an AbletonOSC verworfen (Projekt kaum gepflegt, 20.12.)
+- 20.12.: alte E-Mail-Adresse mit `git filter-repo` aus der ganzen Geschichte entfernt (Autor/
+  Committer und alter Inhalt von pyproject.toml → noreply-Adresse), danach `push --force`.
+  **Alle Commit-Kennungen in diesem Dokument davor sind damit veraltet** (z. B. 2fe2257 → 761fb6c).
+  Sicherung der alten Geschichte: `~/twister-live-backup-2026-12-20.bundle`.
+  Vorname aus AUFTRAG.md und patches/README.md entfernt (vor dem Veröffentlichen).
+- Pull Request an AbletonOSC verworfen (Projekt kaum gepflegt, 20.12.)
 
 ## 20.12.2026: Punkte 4, 5, 6 aus der offenen Liste
 - 4 (Commit 32c9f6e, läuft): feste Plätze finden auch Namen mit Nummer („Output Gain“ →
