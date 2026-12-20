@@ -1,4 +1,4 @@
-# twister-live – AUFTRAG (Version 18, 20.12.2026)
+# twister-live – AUFTRAG (Version 19, 20.12.2026)
 
 Rechner: Musik-Rechner (cachyos-musik), Live 12.4.7 nativ (linux-native-ableton), Shell fish
 Ordner: ~/src/twister-live (uv-Projekt, Python 3.14)
@@ -156,11 +156,16 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
 - Menüeintrag: `scripts/install-desktop.sh` schreibt ihn mit dem echten Repo-Pfad;
   `twister-live.desktop` mit festem Pfad entfernt
 - `docs/screenshot.png` (Beispieldaten)
-- 20.12.: alte E-Mail-Adresse mit `git filter-repo` aus der ganzen Geschichte entfernt (Autor/
-  Committer und alter Inhalt von pyproject.toml → noreply-Adresse), danach `push --force`.
-  **Alle Commit-Kennungen in diesem Dokument davor sind damit veraltet** (z. B. 2fe2257 → 761fb6c).
-  Sicherung der alten Geschichte: `~/twister-live-backup-2026-12-20.bundle`.
-  Vorname aus AUFTRAG.md und patches/README.md entfernt (vor dem Veröffentlichen).
+- 20.12.: Geschichte zweimal mit `git filter-repo` bereinigt, jeweils danach `push --force`:
+  1. alte E-Mail-Adresse (Autor/Committer, alter Inhalt von pyproject.toml) → noreply-Adresse
+  2. Vorname und Pfade `/home/<name>/` in allen alten Dateien und Nachrichten ersetzt
+  Geprüft: 15 Commits, alle `alfnot <noreply>`, keine Treffer mehr für E-Mail oder Vorname.
+  **Alle Commit-Kennungen in diesem Dokument davor sind damit veraltet.** Stand danach: ebc5220.
+  Sicherungen der alten Geschichte (nur lokal): `~/twister-live-backup-2026-12-20.bundle`
+  (vor Schritt 1) und `~/twister-live-backup-2026-12-20b.bundle` (vor Schritt 2).
+  Einschränkung: GitHub kann überschriebene Commits über die alte Kennung noch eine Zeit lang
+  ausliefern; endgültig entfernen nur über den GitHub-Support (Sicherheit mittel).
+- 20.12.: Repo **öffentlich** gemacht (`gh repo edit … --visibility public`, geprüft: PUBLIC).
 - Pull Request an AbletonOSC verworfen (Projekt kaum gepflegt, 20.12.)
 
 ## 20.12.2026: Punkte 4, 5, 6 aus der offenen Liste
@@ -197,8 +202,11 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
   und „Remote“ beim Twister-Eingang waren noch aktiv. Lösung: Platz 3 „Keine“, Remote + Track aus.
 
 ## Offen / nächste Schritte
-- prüfen, ob der Twister beim Bankwechsel eine Meldung sendet (vermutet: Kanal 4, CC 0–3)
 - Klassennamen von Racks/Max-Devices prüfen
-- eigenes Preset ausbauen: eindeutige Seitentasten (Bank 1–4), evtl. relative Regler
-- feste Plätze auch für Namen mit Nummer (z. B. Presswerk „Output Gain 1“)
 - AbletonOSC nur auf 127.0.0.1 lauschen lassen (jetzt 0.0.0.0)
+- Ableton-Controller-Banks als Vorlage nutzen (zurückgestellt, 20.12.)
+- evtl. Satz im README: Berichte von Windows/macOS willkommen
+- Terminal-Meldungen „None is not in list“ reduzieren
+- später: Verträglichkeit mit Live 13 prüfen
+- erledigt und daher gestrichen: Bankwechsel-Meldung, eigenes Preset mit Bank-Tasten und
+  relativen Reglern, feste Plätze für Namen mit Nummer
