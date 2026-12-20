@@ -423,6 +423,11 @@ class Controller:
             # (Ab-)Melden von Listenern; das fuehrte mit "Observer not connected" zu einer
             # Endlosschleife. Jetzt nur ins Terminal; "kein Device" erkennt poll() daran,
             # dass die Abfrage des gewaehlten Devices ausbleibt.
+            # 20.12.: "None is not in list" kommt bei jeder Abfrage (alle 250 ms), solange in
+            # Live kein Device gewaehlt ist (AbletonOSC sucht None in der Device-Liste) – harmlos,
+            # darum nicht mehr ausgeben.
+            if any("None is not in list" in str(v) for v in values):
+                return
             print("AbletonOSC-Fehler:", *values, file=sys.stderr)
         elif address.startswith("/live/device/get/parameters/"):
             self.on_info(address.rsplit("/", 1)[1], values, multi=True)
