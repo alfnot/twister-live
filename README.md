@@ -8,7 +8,7 @@ twister-live talks to Live through [AbletonOSC](https://github.com/ideoforms/Abl
 
 ## Features
 
-- Follows the device you select in Live (Live devices and plugins)
+- Follows the device you select in Live (Live devices and plugins, on audio/MIDI, return and master tracks)
 - 4 banks × 16 knobs; bank buttons in the window switch the Twister too
 - Window drawn like the Twister: knob, LED ring with the current value, colour segment, parameter name and value
 - Automatic layout by priority (`prioritaet.toml`): e.g. *Dry/Wet* always on knob 4, *Output* on knob 8, important words (Cutoff, Freq, Reso, Drive, Decay …) first, EQ/LFO/sync parameters last
@@ -20,7 +20,7 @@ twister-live talks to Live through [AbletonOSC](https://github.com/ideoforms/Abl
 ## Requirements
 
 - **Ableton Live** with Python remote scripts (developed and tested with Live 12.4.7, see [Tested](#tested))
-- **AbletonOSC** installed in Live, **plus the patch in [`patches/`](patches/)**
+- **AbletonOSC** installed in Live, **plus the two patches in [`patches/`](patches/)**
 - **Midi Fighter Twister** with a 2024-era firmware (the editor below does not support the June 2026 firmware `20260601`)
 - **Python ≥ 3.11** and [uv](https://docs.astral.sh/uv/)
 - To load the Twister preset: [mft-editor](https://github.com/BrettKinny/mft-editor) (Linux). Whether the official *Midi Fighter Utility* (Windows/macOS) can import the JSON presets in [`presets/`](presets/) is untested – probably not.
@@ -38,12 +38,13 @@ uv sync
 ### 2. AbletonOSC (in Live)
 
 1. Install AbletonOSC as described in its README (copy the `AbletonOSC` folder into Live's Remote Scripts folder).
-2. Apply the patch from this repo inside the copied `AbletonOSC` folder:
+2. Apply the two patches from this repo inside the copied `AbletonOSC` folder, in this order:
    ```sh
    cd <Remote Scripts>/AbletonOSC
    patch -p1 < /path/to/twister-live/patches/abletonosc-device-observer.patch
+   patch -p1 < /path/to/twister-live/patches/abletonosc-return-master.patch
    ```
-   Without it, switching devices can make AbletonOSC fail with *Observer not connected* forever (see [`patches/README.md`](patches/README.md)).
+   The first one stops AbletonOSC from failing with *Observer not connected* forever after devices are moved; the second one makes devices on return tracks and the master track reachable (see [`patches/README.md`](patches/README.md)).
 3. Restart Live. In *Preferences → Link, Tempo & MIDI* choose **AbletonOSC** as a control surface (input/output: none).
 
 ### 3. Twister preset
@@ -91,7 +92,7 @@ All of them are created on demand and are plain text.
 ## Troubleshooting
 
 - *"Port 11001 nicht verfügbar"* – another twister-live or AbletonOSC's `run-console.py` is running.
-- *"Kein Device auf einer normalen Spur gewählt"* / `None is not in list` in the terminal – no device is selected, or a return/master track is selected (not supported).
+- *"Kein Device gewählt"* / `None is not in list` in the terminal – no device is selected on the selected track. On return/master tracks this also appears if the second AbletonOSC patch is missing.
 - *"Midi Fighter Twister nicht gefunden"* – Twister not connected.
 - Values jump or a mixer send moves too – another Twister script in Live is still active (see step 4).
 

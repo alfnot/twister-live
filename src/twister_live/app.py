@@ -1,5 +1,10 @@
 """twister-live: Hauptprogramm (Steuerlogik + Fenster).
 
+Version 0.10 (20.12.2026):
+- Return- und Master-Spur (braucht AbletonOSC-Patch patches/abletonosc-return-master.patch):
+  Spur-Kennung "r0", "r1", ... bzw. "master"; Kopfzeile zeigt "Return A" / "Master"
+- feste Plaetze finden auch Namen mit Nummer ("Output Gain 1")
+
 Version 0.9 (19.12.2026):
 - Knopf "Oben halten": Fenster bleibt ueber Live (wird gemerkt, ebenso Groesse/Position)
 - kompakter: Kopfzeile zweizeilig, kurze Zuordnungs-Zeile (Details als Tooltip), Startgroesse
@@ -73,6 +78,14 @@ NO_DEVICE_AFTER_S = 1.0  # so lange ohne gueltige Antwort -> "kein Device"
 REL_ACCEL_FROM = 60.0  # relativ: ab so vielen Nachrichten/s beginnt die Beschleunigung (= ½ Umdr./s)
 ECHO_WINDOW_S = 0.3  # so lange nach einer Drehung keine Rueckmeldung an denselben Ring
 INFO_KEYS = ("name", "min", "max", "is_quantized", "device_name", "class_name")
+
+
+def spur_id(v):
+    """Spur-Kennung von AbletonOSC: Zahl (normale Spur) oder Text "rN" (Return) / "master".
+    Return/Master nur mit dem Patch patches/abletonosc-return-master.patch."""
+    if isinstance(v, str) and not v.lstrip("-").isdigit():
+        return v
+    return int(v)
 
 
 class Slot(QWidget):
@@ -404,7 +417,7 @@ class Controller:
         if address == "/live/view/get/selected_device":
             if len(values) >= 2:
                 self.last_selected = time.monotonic()
-                self.on_selected((int(values[0]), int(values[1])))
+                self.on_selected((spur_id(values[0]), int(values[1])))
         elif address == "/live/error":
             # Korrektur 19.12.: frueher setzte JEDE Fehlermeldung zurueck – auch Fehler beim
             # (Ab-)Melden von Listenern; das fuehrte mit "Observer not connected" zu einer
@@ -418,7 +431,7 @@ class Controller:
         elif address == "/live/device/get/class_name":
             self.on_info("class_name", values)
         elif address == "/live/track/get/name":
-            if self.current and len(values) >= 2 and int(values[0]) == self.current[0]:
+            if self.current and len(values) >= 2 and spur_id(values[0]) == self.current[0]:
                 self.track_name = str(values[1])
                 self.update_header()
         elif address == "/live/device/get/parameter/value":
@@ -432,7 +445,7 @@ class Controller:
         self.live.send("/live/view/get/selected_device")
         if (self.current is not None or self.pending is not None) and \
                 time.monotonic() - self.last_selected > NO_DEVICE_AFTER_S:
-            self.reset("Kein Device auf einer normalen Spur gewählt")
+            self.reset("Kein Device gewählt")
 
     def on_selected(self, sel):
         if sel == self.current:
@@ -453,7 +466,7 @@ class Controller:
         self.live.send("/live/device/get/class_name", *sel)
 
     def on_info(self, what, values, multi=False):
-        if self.pending is None or len(values) < 3 or (int(values[0]), int(values[1])) != self.pending:
+        if self.pending is None or len(values) < 3 or (spur_id(values[0]), int(values[1])) != self.pending:
             return
         self.info[what] = list(values[2:]) if multi else str(values[2])
         if all(k in self.info for k in INFO_KEYS):
@@ -517,7 +530,11 @@ class Controller:
         # kurz anzeigen, alles im Tooltip (Maus darueber)
         self.window.source_label.setText(kurz)
         self.window.source_label.setToolTip(f"{source}\n{self.colors_info}")
-        self.live.send("/live/track/get/name", spur)
+        if isinstance(spur, str):
+            # Return-/Master-Spur: AbletonOSC liefert den Namen dafuer nicht -> selbst benennen
+            self.track_name = "Master" if spur == "master" else f"Return {chr(65 + int(spur[1:]))}"
+        else:
+            self.live.send("/live/track/get/name", spur)
         if self.page >= len(self.pages):
             self.page = 0
 
@@ -611,7 +628,7 @@ class Controller:
         """Parameter-Index zu einer Wertmeldung (spur, device, index, …), sonst None."""
         if self.current is None or len(values) < 4:
             return None
-        if (int(values[0]), int(values[1])) != self.current:
+        if (spur_id(values[0]), int(values[1])) != self.current:
             return None
         idx = int(values[2])
         return idx if idx in self.positions else None

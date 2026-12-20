@@ -1,4 +1,4 @@
-# twister-live – AUFTRAG (Version 16, 20.12.2026)
+# twister-live – AUFTRAG (Version 17, 20.12.2026)
 
 Rechner: Musik-Rechner (cachyos-musik), Live 12.4.7 nativ (linux-native-ableton), Shell fish
 Ordner: ~/src/twister-live (uv-Projekt, Python 3.14)
@@ -156,8 +156,22 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
 - Menüeintrag: `scripts/install-desktop.sh` schreibt ihn mit dem echten Repo-Pfad;
   `twister-live.desktop` mit festem Pfad entfernt
 - `docs/screenshot.png` (Beispieldaten)
-- Offen: AbletonOSC-Korrektur als Pull Request an ideoforms/AbletonOSC; Repo öffentlich
-  machen (Entscheid); E-Mail steht noch in alten Commits/Git-Metadaten
+- Offen: Repo öffentlich machen (Entscheid); E-Mail steht noch in alten Commits.
+  Pull Request an AbletonOSC verworfen (Projekt kaum gepflegt, 20.12.)
+
+## 20.12.2026: Punkte 4, 5, 6 aus der offenen Liste
+- 4 (Commit 32c9f6e, läuft): feste Plätze finden auch Namen mit Nummer („Output Gain“ →
+  „Output Gain 1“, „Mix“ → „Mix 1“); ganzer Name hat Vorrang. Getestet mit Presswerk.
+- 6 zurückgestellt: Ableton definiert Controller-Bänke (je 8 Parameter, benannt) für ca. 60–70
+  eigene Devices in `remote-scripts/ableton/v3/control_surface/default_bank_definitions.pyc`
+  (Python 3.11-Bytecode; mit Stubs ausgelesen). Hybrid: main, Algorithm Pg1/2, EQ Pg1/2, Global.
+  AutoFilter2 „main“ ohne Frequency/Resonance → für den Twister teils schlechter als die
+  Priorität; Namen weichen teils ab („EQ Low Gain“ vs. „EQ Lo Gain“). Falls umgesetzt: Bänke
+  lokal aus der eigenen Live-Installation auslesen (nicht ins Repo – Ableton-Urheberrecht).
+- 5 (0.10): Return- und Master-Spur. AbletonOSC-Patch `patches/abletonosc-return-master.patch`
+  (Spur-Kennung "rN"/"master", nach Position statt Name wie im offenen PR #189); twister-live
+  akzeptiert Text-Kennungen, Kopfzeile „Return A“ / „Master“. Patch mit nachgebildetem Live
+  geprüft (Gerät auswählen, Listener an/ab, Wert setzen).
 
 ## Behobene Probleme
 - 19.12.: Nach Klick auf „Oben halten“ verschwand das Fenster (Prozess lief weiter). Ursache:

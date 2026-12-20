@@ -1,0 +1,76 @@
+diff -ru a/abletonosc/device.py b/abletonosc/device.py
+--- a/abletonosc/device.py	2026-12-20 11:58:04.656758759 +0000
++++ b/abletonosc/device.py	2026-12-20 11:58:04.658310694 +0000
+@@ -9,15 +9,18 @@
+     def init_api(self):
+         def create_device_callback(func, *args, include_ids: bool = False):
+             def device_callback(params: Tuple[Any]):
+-                track_index, device_index = int(params[0]), int(params[1])
+-                device = self.song.tracks[track_index].devices[device_index]
++                # Patch twister-live (20.12.2026): Spur auch als "rN" (Return) oder "master"
++                track = self._resolve_track(params[0])
++                track_id = self._track_id(track)
++                device_index = int(params[1])
++                device = track.devices[device_index]
+                 if (include_ids):
+-                    rv = func(device, *args, params[0:])
++                    rv = func(device, *args, (track_id, device_index, *params[2:]))
+                 else:
+                     rv = func(device, *args, params[2:])
+ 
+                 if rv is not None:
+-                    return (track_index, device_index, *rv)
++                    return (track_id, device_index, *rv)
+ 
+             return device_callback
+ 
+diff -ru a/abletonosc/handler.py b/abletonosc/handler.py
+--- a/abletonosc/handler.py	2026-12-20 11:58:04.656655036 +0000
++++ b/abletonosc/handler.py	2026-12-20 11:58:04.658213148 +0000
+@@ -22,6 +22,32 @@
+         self._clear_listeners()
+ 
+     #--------------------------------------------------------------------------------
++    # Patch twister-live (20.12.2026): Return- und Master-Spur adressierbar machen.
++    # Spur-Kennung: Zahl = normale Spur (song.tracks), "r0", "r1", ... = Return-Spur
++    # (song.return_tracks, nach Position, unabhaengig vom Namen), "master" = Master-Spur.
++    #--------------------------------------------------------------------------------
++    def _resolve_track(self, track_param):
++        if isinstance(track_param, str):
++            key = track_param.strip().lower()
++            if key in ("master", "main"):
++                return self.song.master_track
++            if key.startswith("r") and key[1:].isdigit():
++                return self.song.return_tracks[int(key[1:])]
++            if key.lstrip("-").isdigit():
++                return self.song.tracks[int(key)]
++            raise ValueError("Unbekannte Spur-Kennung: %s" % track_param)
++        return self.song.tracks[int(track_param)]
++
++    def _track_id(self, track):
++        """Gegenstueck zu _resolve_track: Spur-Objekt -> Kennung (int, "rN" oder "master")."""
++        if track == self.song.master_track:
++            return "master"
++        returns = list(self.song.return_tracks)
++        if track in returns:
++            return "r%d" % returns.index(track)
++        return list(self.song.tracks).index(track)
++
++    #--------------------------------------------------------------------------------
+     # Generic callbacks
+     #--------------------------------------------------------------------------------
+     def _call_method(self, target, method, params: Optional[Tuple] = ()):
+diff -ru a/abletonosc/view.py b/abletonosc/view.py
+--- a/abletonosc/view.py	2026-12-20 11:58:04.656749141 +0000
++++ b/abletonosc/view.py	2026-12-20 11:58:04.658301525 +0000
+@@ -18,7 +18,9 @@
+             return (get_selected_track()[0], get_selected_scene()[0])
+         
+         def get_selected_device(params: Optional[Tuple] = ()):
+-            return (get_selected_track()[0], list(self.song.view.selected_track.devices).index(self.song.view.selected_track.view.selected_device))
++            # Patch twister-live (20.12.2026): auch auf Return-Spuren ("rN") und der Master-Spur
++            track = self.song.view.selected_track
++            return (self._track_id(track), list(track.devices).index(track.view.selected_device))
+ 
+         def set_selected_scene(params: Optional[Tuple] = ()):
+             self.song.view.selected_scene = self.song.scenes[params[0]]

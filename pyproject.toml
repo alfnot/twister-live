@@ -1,6 +1,6 @@
 [project]
 name = "twister-live"
-version = "0.9.0"
+version = "0.10.0"
 description = "Midi Fighter Twister as a device controller for Ableton Live (via AbletonOSC), with an on-screen view of what each knob controls"
 readme = "README.md"
 license = "GPL-3.0-or-later"
