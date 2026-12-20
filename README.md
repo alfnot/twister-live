@@ -92,13 +92,13 @@ All of them are created on demand and are plain text.
 ## Troubleshooting
 
 - *"Port 11001 nicht verfügbar"* – another twister-live or AbletonOSC's `run-console.py` is running.
-- *"Kein Device gewählt"* / `None is not in list` in the terminal – no device is selected on the selected track. On return/master tracks this also appears if the second AbletonOSC patch is missing.
+- *"Kein Device gewählt"* – no device is selected on the selected track. If it stays like this on a return/master track and the terminal shows `AbletonOSC-Fehler: … is not in list`, the second AbletonOSC patch is missing.
 - *"Midi Fighter Twister nicht gefunden"* – Twister not connected.
 - Values jump or a mixer send moves too – another Twister script in Live is still active (see step 4).
 
 ## Tested
 
-Only on one machine: Linux (CachyOS), Ableton Live 12.4.7 running natively via [linux-native-ableton](https://github.com/velkajelka/linux-native-ableton), PipeWire/JACK, Twister with 2024-era firmware. macOS and Windows are untested; MIDI port names and "keep on top" may behave differently there.
+Only on one machine: Linux (CachyOS), Ableton Live 12.4.7 running natively via [linux-native-ableton](https://github.com/velkajelka/linux-native-ableton), PipeWire/JACK, Twister with 2024-era firmware. macOS and Windows are untested; MIDI port names and "keep on top" may behave differently there. If you try it on another system, reports (working or not) are welcome as an [issue](https://github.com/alfnot/twister-live/issues).
 
 ## Credits and licence
 
