@@ -7,7 +7,7 @@ Version 0.9 (19.12.2026):
 
 Version 0.8 (19.12.2026):
 - Felder gezeichnet wie der Twister: Knopf, 11 LED-Punkte fuer den Wert, Farbsegment unten,
-  Name und Wert darunter (ohne Farbschein, Wunsch Entwickler); dunkles Gehaeuse
+  Name und Wert darunter (ohne Farbschein); dunkles Gehaeuse
 
 Version 0.7 (19.12.2026):
 - Bank-Schalter 1 2 3 4 statt < Seite >: aktive Bank hervorgehoben, leere Baenke abgeblendet

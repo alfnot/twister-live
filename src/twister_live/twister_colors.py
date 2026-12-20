@@ -1,18 +1,17 @@
-"""Reglerfarben aus einem MFT-Editor-Preset (JSON, format "mft-editor-v1").
+"""Reglerfarben und Reglerart aus einem MFT-Editor-Preset (JSON, format "mft-editor-v1").
 
-Quelle der Feldbedeutung und Farbtabelle: MFT Editor (~/Apps/mft-editor),
-mft_editor/model/config.py (15 Felder pro Regler, Feld 9 = aktive, Feld 10 = inaktive Farbe)
-und mft_editor/model/color_map.py (128 Farben aus der Firmware, 0 = aus).
+Feldbedeutung (MFT Editor, mft_editor/model/config.py): 15 Felder pro Regler,
+Feld 8 = MIDI-Typ (2 = relativ "Enc 3FH/41H"), Feld 9 = aktive, Feld 10 = inaktive Farbe.
+Am Geraet leuchtet im Normalzustand die INAKTIVE Farbe (geprueft 19.12.2026).
 
-Am Geraet leuchtet im Normalzustand die INAKTIVE Farbe (geprueft 19.12.2026 per Foto:
-Bank 1 Regler 1-8 blau = inaktiv 6, Regler 9-16 dunkel = inaktiv 0).
+Herkunft der Farbtabelle COLOR_MAP: uebernommen aus dem MFT Editor
+(https://github.com/BrettKinny/mft-editor, Lizenz LGPL-3.0-or-later), Datei
+mft_editor/model/color_map.py; dort laut Kommentar aus der Twister-Firmware gewonnen
+(colorMap.c, DJ TechTools, Midi_Fighter_Twister_Open_Source). twister-live steht unter
+GPL-3.0-or-later (siehe LICENSE), das mit LGPL-3.0-or-later vertraeglich ist.
 
-Einstellung: ~/.config/twister-live/einstellungen.toml
-    twister_preset = "~/Apps/mft-presets/djtt-ableton.json"
-
-Seit 0.6 liest dieses Modul aus dem Preset auch, welche Regler relativ senden
-(Feld 8 = encoder_midi_type, 2 = "Enc 3FH/41H"), und die Regler-Einstellungen
-fuer den relativen Modus aus einstellungen.toml (Abschnitt [relativ]).
+Einstellungen: ~/.config/twister-live/einstellungen.toml (wird beim ersten Start angelegt;
+Vorgabe-Preset = presets/twister-live-relativ.json in diesem Repo).
 """
 
 import json
@@ -20,12 +19,14 @@ import tomllib
 from pathlib import Path
 
 SETTINGS_PATH = Path.home() / ".config" / "twister-live" / "einstellungen.toml"
+# Preset aus dem Repo (src/twister_live/ -> ../../presets/)
+REPO_PRESET = Path(__file__).resolve().parents[2] / "presets" / "twister-live-relativ.json"
 DEFAULT_SETTINGS_TEXT = '''# twister-live Einstellungen
 
 # MFT-Editor-Preset (JSON), das gerade im Twister ist. Daraus liest twister-live die Farben
 # der Regler fuer das Fenster. Nach Aenderungen im MFT Editor das Preset dort speichern
 # (File -> Export) und in twister-live "Neu laden" klicken.
-twister_preset = "~/Apps/mft-presets/djtt-ableton.json"
+twister_preset = "@PRESET@"
 
 # Nur fuer Regler, die im Preset auf relativ ("Enc 3FH/41H") stehen.
 # Werte nach Aenderung mit "Neu laden" uebernehmen.
@@ -81,7 +82,8 @@ def preset_path():
     """Pfad aus einstellungen.toml (legt die Datei mit Vorgabe an, falls sie fehlt)."""
     if not SETTINGS_PATH.exists():
         SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
-        SETTINGS_PATH.write_text(DEFAULT_SETTINGS_TEXT, encoding="utf-8")
+        SETTINGS_PATH.write_text(DEFAULT_SETTINGS_TEXT.replace("@PRESET@", REPO_PRESET.as_posix()),
+                                 encoding="utf-8")
     data = tomllib.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
     return Path(str(data.get("twister_preset", ""))).expanduser()
 

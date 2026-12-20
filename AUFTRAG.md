@@ -1,4 +1,4 @@
-# twister-live – AUFTRAG (Version 15, 19.12.2026)
+# twister-live – AUFTRAG (Version 16, 20.12.2026)
 
 Rechner: Musik-Rechner (cachyos-musik), Live 12.4.7 nativ (linux-native-ableton), Shell fish
 Ordner: ~/src/twister-live (uv-Projekt, Python 3.14)
@@ -141,6 +141,23 @@ Parameter bedient (Ersatz für Twister Sister aus Bitwig). Steuerung und Anzeige
   Bankwechsel; welche physische Taste „Bank Up/Down“ ist, ist ungeklärt
 - MFT Editor: vor „Pull“ prüfen, dass unten rechts „Connected …“ steht (sonst „No device“ und
   der Editor zeigt nur Vorgabewerte)
+
+## Repo für andere vorbereitet (20.12.2026)
+- Lizenz: GPL-3.0-or-later (`LICENSE`). Grund: Farbtabelle aus mft-editor (LGPL-3.0-or-later)
+  übernommen (Entscheid: Tabelle behalten statt selbst berechnen); dort aus der
+  Twister-Firmware (colorMap.c) – das Firmware-Repo von DJ TechTools zeigt keine Lizenz
+  (Restrisiko, wie bei mft-editor). Herkunft in `twister_colors.py` und README genannt.
+- `README.md` (Englisch): Funktionen, Voraussetzungen, Installation (uv, AbletonOSC + Patch,
+  Twister-Preset, Live-Einstellungen), Bedienung, Dateien, Fehlersuche, getestet nur Linux
+- `pyproject.toml`: Version 0.9.0, Beschreibung, Lizenz, requires-python >=3.11 (Syntax mit
+  3.11 geprüft, nicht laufen gelassen), E-Mail-Adresse entfernt; `.python-version` entfernt
+- Vorgabe-Preset in neuer `einstellungen.toml` = `presets/twister-live-relativ.json` im Repo
+  (bestehende Datei bei Entwickler unverändert)
+- Menüeintrag: `scripts/install-desktop.sh` schreibt ihn mit dem echten Repo-Pfad;
+  `twister-live.desktop` mit festem Pfad entfernt
+- `docs/screenshot.png` (Beispieldaten)
+- Offen: AbletonOSC-Korrektur als Pull Request an ideoforms/AbletonOSC; Repo öffentlich
+  machen (Entscheid); E-Mail steht noch in alten Commits/Git-Metadaten
 
 ## Behobene Probleme
 - 19.12.: Nach Klick auf „Oben halten“ verschwand das Fenster (Prozess lief weiter). Ursache:
